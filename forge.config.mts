@@ -11,6 +11,16 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    // The Vite plugin's default "ignore" keeps only the /.vite build output and
+    // drops node_modules entirely, which breaks native modules (better-sqlite3).
+    // Override it to also keep node_modules — dev dependencies get pruned by the
+    // packager afterward, and AutoUnpackNativesPlugin unpacks the .node binary.
+    ignore: (file: string) => {
+      if (!file) return false;
+      if (file.startsWith('/.vite')) return false;
+      if (file.startsWith('/node_modules')) return false;
+      return true;
+    },
   },
   rebuildConfig: {},
   makers: [
