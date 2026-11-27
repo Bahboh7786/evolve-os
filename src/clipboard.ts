@@ -5,8 +5,8 @@ import db from './db';
 // A "prepared statement" — SQL compiled once, then run many times.
 // The @name placeholders get filled from the object passed to .run().
 const insertClip = db.prepare(`
-  INSERT OR IGNORE INTO clips (content, type, hash, created_at)
-  VALUES (@content, 'text', @hash, @created_at)
+  INSERT OR IGNORE INTO clips (content, type, hash, position, created_at)
+  VALUES (@content, 'text', @hash, @created_at, @created_at)
 `);
 
 // Remember the last thing we saw, so we don't save it over and over.

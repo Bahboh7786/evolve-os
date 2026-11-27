@@ -88,6 +88,33 @@ h1 {
   color: #6a6a6a;
 }
 
+/* Quick-add: type text and hit "Ctrl+C" to copy it. */
+.add-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+  -webkit-app-region: no-drag;
+}
+
+#add-input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  color: #cfcfcf;
+  background: #2e3033;
+  border: 1px solid #3a3c40;
+  border-radius: 6px;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+
+#add-input::placeholder {
+  color: #6a6a6a;
+}
+
 .corner {
   position: fixed;
   top: 0.75rem;
@@ -171,11 +198,17 @@ h1 {
   border-radius: 8px;
   padding: 0.6rem 0.8rem;
   cursor: pointer;
+  user-select: none;
   transition: background 0.1s ease;
 }
 
 .clip:hover {
   background: #242527;
+}
+
+/* The clip being dragged is dimmed so the drop target is obvious. */
+.clip.dragging {
+  opacity: 0.4;
 }
 
 .clip-text {

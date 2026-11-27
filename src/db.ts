@@ -20,9 +20,21 @@ db.exec(`
     type       TEXT NOT NULL DEFAULT 'text',
     hash       TEXT NOT NULL UNIQUE,
     pinned     INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    position   INTEGER NOT NULL DEFAULT 0
   );
 `);
+
+// Migration: databases created before drag-to-reorder existed don't have the
+// "position" column. Add it, then seed it from created_at so the existing
+// newest-first order is preserved.
+const cols = db.prepare(`PRAGMA table_info(clips)`).all() as Array<{
+  name: string;
+}>;
+if (!cols.some((col) => col.name === 'position')) {
+  db.exec(`ALTER TABLE clips ADD COLUMN position INTEGER NOT NULL DEFAULT 0`);
+  db.exec(`UPDATE clips SET position = created_at`);
+}
 
 console.log(`Database ready at: ${dbPath}`);
 

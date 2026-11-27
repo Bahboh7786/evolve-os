@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <title>Evolve OS</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:"
+    />
   </head>
   <body>
     <div class="corner">
@@ -20,7 +24,7 @@
       <button id="dev" class="btn" title="Toggle DevTools">⚙</button>
     </div>
     <header>
-      <h1>Evolve OS</h1>
+      <h1>¡¡₡ḤẰṈ₲Ộ•฿Ắ฿Ṑ$Ṓ™!!</h1>
       <div class="toolbar">
         <div class="toolbar-row">
           <button id="undo" class="btn" title="Undo (Ctrl+Z)">↶</button>
@@ -30,6 +34,11 @@
         <input id="search" type="text" placeholder="Find" size="1" />
       </div>
     </header>
+    <h3>Clipboard Manager</h3>
+    <div class="add-row">
+      <input id="add-input" type="text" placeholder="Type something to copy…" />
+      <button id="add-btn" class="btn" title="Copy to clipboard">Ctrl+C</button>
+    </div>
     <ul id="clips"></ul>
     <script type="module" src="/src/renderer.ts"></script>
   </body>

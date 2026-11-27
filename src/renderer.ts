@@ -8,8 +8,12 @@ const devBtn = document.getElementById('dev') as HTMLButtonElement;
 const menuBtn = document.getElementById('menu-btn') as HTMLButtonElement;
 const menuDropdown = document.getElementById('menu-dropdown') as HTMLDivElement;
 const searchInput = document.getElementById('search') as HTMLInputElement;
+const addInput = document.getElementById('add-input') as HTMLInputElement;
+const addBtn = document.getElementById('add-btn') as HTMLButtonElement;
 
 let searchTerm = '';
+let allClips: Clip[] = [];
+let draggedId: number | null = null;
 
 function render(clips: Clip[]) {
   listEl.innerHTML = '';
@@ -23,7 +27,9 @@ function render(clips: Clip[]) {
   for (const clip of clips) {
     const li = document.createElement('li');
     li.className = 'clip';
-    li.title = 'Click to copy';
+    li.title = 'Click to copy · drag to reorder';
+    li.draggable = true;
+    li.dataset.id = String(clip.id);
 
     const text = document.createElement('span');
     text.className = 'clip-text';
@@ -42,6 +48,33 @@ function render(clips: Clip[]) {
 
     li.addEventListener('click', () => copyClip(clip));
 
+    li.addEventListener('dragstart', (event) => {
+      draggedId = clip.id;
+      li.classList.add('dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(clip.id));
+      }
+    });
+
+    li.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    });
+
+    li.addEventListener('drop', (event) => {
+      event.preventDefault();
+      if (draggedId === null || draggedId === clip.id) return;
+      const rect = li.getBoundingClientRect();
+      const after = event.clientY > rect.top + rect.height / 2;
+      moveClip(draggedId, clip.id, after);
+    });
+
+    li.addEventListener('dragend', () => {
+      li.classList.remove('dragging');
+      draggedId = null;
+    });
+
     listEl.appendChild(li);
   }
 }
@@ -55,12 +88,24 @@ async function removeClip(id: number) {
   refresh();
 }
 
+async function addFromInput() {
+  const value = addInput.value;
+  if (!value.trim()) return;
+  await window.evolveOS.addClip(value);
+  addInput.value = '';
+  refresh();
+}
+
+function moveClip(fromId: number, targetId: number, after: boolean) {
+  window.evolveOS.moveClip(fromId, targetId, after).then(refresh);
+}
+
 async function refresh() {
-  const clips = await window.evolveOS.getClips();
+  allClips = await window.evolveOS.getClips();
   const term = searchTerm.trim().toLowerCase();
   const filtered = term
-    ? clips.filter((clip) => clip.content.toLowerCase().includes(term))
-    : clips;
+    ? allClips.filter((clip) => clip.content.toLowerCase().includes(term))
+    : allClips;
   render(filtered);
 }
 
@@ -86,6 +131,14 @@ devBtn.addEventListener('click', () => {
 searchInput.addEventListener('input', () => {
   searchTerm = searchInput.value;
   refresh();
+});
+
+addBtn.addEventListener('click', addFromInput);
+addInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    addFromInput();
+  }
 });
 
 menuBtn.addEventListener('click', (event) => {

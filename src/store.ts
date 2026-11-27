@@ -1,4 +1,5 @@
 import { clipboard } from 'electron';
+import { createHash } from 'node:crypto';
 import db from './db';
 
 // A full clipboard row, so we can restore deleted clips on undo.
@@ -9,6 +10,7 @@ export type ClipRow = {
   hash: string;
   pinned: number;
   created_at: number;
+  position: number;
 };
 
 // Undo/redo history. Each entry is a batch of clips removed in ONE action.
@@ -16,24 +18,29 @@ const undoStack: ClipRow[][] = [];
 const redoStack: ClipRow[][] = [];
 
 const selectRow = db.prepare(
-  'SELECT id, content, type, hash, pinned, created_at FROM clips WHERE id = ?',
+  'SELECT id, content, type, hash, pinned, created_at, position FROM clips WHERE id = ?',
 );
 const selectAll = db.prepare(
-  'SELECT id, content, type, hash, pinned, created_at FROM clips',
+  'SELECT id, content, type, hash, pinned, created_at, position FROM clips',
 );
 const deleteById = db.prepare('DELETE FROM clips WHERE id = ?');
 const deleteAll = db.prepare('DELETE FROM clips');
 const insertRow = db.prepare(
-  `INSERT OR REPLACE INTO clips (id, content, type, hash, pinned, created_at)
-   VALUES (@id, @content, @type, @hash, @pinned, @created_at)`,
+  `INSERT OR REPLACE INTO clips (id, content, type, hash, pinned, created_at, position)
+   VALUES (@id, @content, @type, @hash, @pinned, @created_at, @position)`,
 );
+const insertNewClip = db.prepare(
+  `INSERT OR IGNORE INTO clips (content, type, hash, position, created_at)
+   VALUES (@content, 'text', @hash, @created_at, @created_at)`,
+);
+const updatePosition = db.prepare('UPDATE clips SET position = ? WHERE id = ?');
 
 export function listClips() {
   return db
     .prepare(
       `SELECT id, content, type, pinned, created_at
        FROM clips
-       ORDER BY created_at DESC, id DESC
+       ORDER BY position DESC, id DESC
        LIMIT 200`,
     )
     .all();
@@ -43,6 +50,21 @@ export async function copyClipToSystem(id: number): Promise<boolean> {
   const row = selectRow.get(id) as ClipRow | undefined;
   if (!row) return false;
   await clipboard.writeText(row.content);
+  return true;
+}
+
+export async function addClip(content: string): Promise<boolean> {
+  const text = content;
+  if (!text.trim()) return false;
+
+  const hash = createHash('sha256').update(text).digest('hex');
+  const now = Date.now();
+
+  // Save it to history immediately — position = now puts it at the top.
+  insertNewClip.run({ content: text, hash, created_at: now });
+
+  // …and put it on the system clipboard, which is the whole point.
+  await clipboard.writeText(text);
   return true;
 }
 
@@ -78,5 +100,40 @@ export function redoClips(): boolean {
   if (!batch) return false;
   for (const row of batch) deleteById.run(row.id);
   undoStack.push(batch);
+  return true;
+}
+
+export function moveClip(
+  draggedId: number,
+  targetId: number,
+  after: boolean,
+): boolean {
+  if (draggedId === targetId) return false;
+
+  // Build the full current order (not just the visible 200), then splice the
+  // dragged clip in next to the target so re-numbering stays correct.
+  const rows = db
+    .prepare('SELECT id FROM clips ORDER BY position DESC, id DESC')
+    .all() as Array<{ id: number }>;
+  const ids = rows.map((row) => row.id);
+
+  const from = ids.indexOf(draggedId);
+  const target = ids.indexOf(targetId);
+  if (from === -1 || target === -1) return false;
+
+  ids.splice(from, 1);
+  let insertAt = ids.indexOf(targetId);
+  if (after) insertAt += 1;
+  ids.splice(insertAt, 0, draggedId);
+
+  // Renumber everything so the order is stored cleanly.
+  const n = ids.length;
+  const tx = db.transaction(() => {
+    ids.forEach((id, index) => {
+      // Higher position = higher up the list.
+      updatePosition.run(n - index, id);
+    });
+  });
+  tx();
   return true;
 }
