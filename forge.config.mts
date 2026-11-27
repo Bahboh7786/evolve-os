@@ -11,6 +11,7 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    icon: 'icon.ico',
     // The Vite plugin's default "ignore" keeps only the /.vite build output and
     // drops node_modules entirely, which breaks native modules (better-sqlite3).
     // Override it to also keep node_modules — dev dependencies get pruned by the
@@ -24,7 +25,7 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   makers: [
-    new MakerSquirrel({}),
+    new MakerSquirrel({ setupIcon: 'icon.ico' }),
     new MakerZIP({}, ['darwin']),
     new MakerRpm({}),
     new MakerDeb({}),
