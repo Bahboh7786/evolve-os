@@ -1,0 +1,205 @@
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
+  margin: auto;
+  max-width: 38rem;
+  padding: 2rem;
+  color: #696969;
+  font-size: 1rem;
+}
+
+/* Hide the scrollbar while keeping scrolling */
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* The whole window is a drag region... */
+html {
+  -webkit-app-region: drag;
+}
+
+/* Full-window rounded glass panel (behind the content) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  border-radius: 10px;
+  background: rgba(18, 19, 20, 0.85);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* ...except interactive elements, which stay clickable */
+.clip,
+.menu-dropdown,
+.menu-item {
+  -webkit-app-region: no-drag;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  margin: 1.5rem 0 2rem;
+  -webkit-app-region: drag;
+}
+
+h1 {
+  font-size: 1.8rem;
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: #e8e8e8; /* fallback if gradient text is unsupported */
+  background: linear-gradient(180deg, #ffffff 0%, #6e6e6e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.toolbar-row {
+  display: flex;
+  gap: 0.4rem;
+}
+
+#search {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  color: #cfcfcf;
+  background: #2e3033;
+  border: 1px solid #3a3c40;
+  border-radius: 6px;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+
+#search::placeholder {
+  color: #6a6a6a;
+}
+
+.corner {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  z-index: 20;
+}
+
+.btn {
+  background: rgba(28, 29, 31, 0.5);
+  color: #a0a0a0;
+  border: 1px solid #2a2b2e;
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.btn:hover {
+  color: #e8e8e8;
+  border-color: #4a4a4a;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu-dropdown {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  min-width: 10rem;
+  background: #1c1d1f;
+  border: 1px solid #2a2b2e;
+  border-radius: 8px;
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  z-index: 10;
+}
+
+.menu-dropdown.hidden {
+  display: none;
+}
+
+.menu-item {
+  background: transparent;
+  border: none;
+  color: #cfcfcf;
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: #242527;
+}
+
+#clips {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.clip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: rgba(28, 29, 31, 0.5);
+  border: 1px solid #2a2b2e;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.clip:hover {
+  background: #242527;
+}
+
+.clip-text {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #cfcfcf;
+}
+
+.delete {
+  background: transparent;
+  border: none;
+  color: #5a5a5a;
+  font-size: 1rem;
+  padding: 0 0.2rem;
+}
+
+.delete:hover {
+  color: #e05f5f;
+}
+
+.empty {
+  color: #4a4a4a;
+  text-align: center;
+  padding: 1rem 0;
+}

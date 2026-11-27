@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Evolve OS</title>
+  </head>
+  <body>
+    <div class="corner">
+      <div class="menu">
+        <button id="menu-btn" class="btn" title="Menu">☰</button>
+        <div id="menu-dropdown" class="menu-dropdown hidden">
+          <button class="menu-item" title="Coming soon">Save</button>
+          <button class="menu-item" title="Coming soon">Edit</button>
+          <button class="menu-item" title="Coming soon">Move</button>
+          <button class="menu-item" title="Coming soon">Import</button>
+          <button class="menu-item" title="Coming soon">Export</button>
+          <button class="menu-item" title="Coming soon">Settings</button>
+        </div>
+      </div>
+      <button id="dev" class="btn" title="Toggle DevTools">⚙</button>
+    </div>
+    <header>
+      <h1>Evolve OS</h1>
+      <div class="toolbar">
+        <div class="toolbar-row">
+          <button id="undo" class="btn" title="Undo (Ctrl+Z)">↶</button>
+          <button id="redo" class="btn" title="Redo (Ctrl+Y)">↷</button>
+          <button id="clear" class="btn" title="Clear all">🗑</button>
+        </div>
+        <input id="search" type="text" placeholder="Find" size="1" />
+      </div>
+    </header>
+    <ul id="clips"></ul>
+    <script type="module" src="/src/renderer.ts"></script>
+  </body>
+</html>
