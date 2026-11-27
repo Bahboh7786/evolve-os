@@ -13,33 +13,64 @@
       <div class="menu">
         <button id="menu-btn" class="btn" title="Menu">☰</button>
         <div id="menu-dropdown" class="menu-dropdown hidden">
-          <button class="menu-item" title="Coming soon">Save</button>
-          <button class="menu-item" title="Coming soon">Edit</button>
-          <button class="menu-item" title="Coming soon">Move</button>
-          <button class="menu-item" title="Coming soon">Import</button>
-          <button class="menu-item" title="Coming soon">Export</button>
-          <button class="menu-item" title="Coming soon">Settings</button>
+          <button id="menu-save" class="menu-item" title="Pin/unpin the selected clip">Save</button>
+          <button id="menu-edit" class="menu-item" title="Edit the selected clip">Edit</button>
+          <button id="menu-import" class="menu-item" title="Import clips from a JSON file">Import</button>
+          <button id="menu-export" class="menu-item" title="Export all clips to a JSON file">Export</button>
+          <button id="menu-settings" class="menu-item" title="Open settings">Settings</button>
         </div>
       </div>
       <button id="dev" class="btn" title="Toggle DevTools">⚙</button>
     </div>
     <header>
-      <h1>¡¡₡ḤẰṈ₲Ộ•฿Ắ฿Ṑ$Ṓ™!!</h1>
+      <h1>Evolve OS</h1>
       <div class="toolbar">
         <div class="toolbar-row">
           <button id="undo" class="btn" title="Undo (Ctrl+Z)">↶</button>
           <button id="redo" class="btn" title="Redo (Ctrl+Y)">↷</button>
-          <button id="clear" class="btn" title="Clear all">🗑</button>
+          <button id="clear" class="btn" title="Clear all (keeps pinned)">🗑</button>
         </div>
         <input id="search" type="text" placeholder="Find" size="1" />
       </div>
     </header>
-    <h3>Clipboard Manager</h3>
     <div class="add-row">
       <input id="add-input" type="text" placeholder="Type something to copy…" />
       <button id="add-btn" class="btn" title="Copy to clipboard">Ctrl+C</button>
     </div>
     <ul id="clips"></ul>
+
+    <div id="modal-overlay" class="modal-overlay hidden">
+      <div id="edit-modal" class="modal hidden">
+        <h2>Edit clip</h2>
+        <textarea id="edit-textarea" rows="4" spellcheck="false"></textarea>
+        <div class="modal-actions">
+          <button id="edit-cancel" class="btn">Cancel</button>
+          <button id="edit-save" class="btn">Save</button>
+        </div>
+      </div>
+
+      <div id="settings-modal" class="modal hidden">
+        <h2>Settings</h2>
+        <div class="settings-row">
+          <label for="set-always-on-top">Always on top</label>
+          <input type="checkbox" id="set-always-on-top" />
+        </div>
+        <div class="settings-row">
+          <label for="set-opacity">Glass opacity</label>
+          <input type="range" id="set-opacity" min="0.3" max="1" step="0.05" />
+        </div>
+        <div class="settings-row">
+          <label for="set-poll">Poll interval (ms)</label>
+          <input type="number" id="set-poll" min="250" step="250" />
+        </div>
+        <div class="modal-actions">
+          <button id="settings-close" class="btn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
     <script type="module" src="/src/renderer.ts"></script>
   </body>
 </html>

@@ -5,11 +5,21 @@ contextBridge.exposeInMainWorld('evolveOS', {
   copyClip: (id: number): Promise<boolean> => ipcRenderer.invoke('clips:copy', id),
   addClip: (content: string): Promise<boolean> =>
     ipcRenderer.invoke('clips:add', content),
-  deleteClip: (id: number): Promise<boolean> => ipcRenderer.invoke('clips:delete', id),
+  deleteClip: (id: number): Promise<boolean> =>
+    ipcRenderer.invoke('clips:delete', id),
+  togglePin: (id: number): Promise<boolean> =>
+    ipcRenderer.invoke('clips:pin', id),
+  editClip: (id: number, content: string): Promise<boolean> =>
+    ipcRenderer.invoke('clips:edit', id, content),
   clearClips: (): Promise<boolean> => ipcRenderer.invoke('clips:clear'),
   undo: (): Promise<boolean> => ipcRenderer.invoke('clips:undo'),
   redo: (): Promise<boolean> => ipcRenderer.invoke('clips:redo'),
   moveClip: (draggedId: number, targetId: number, after: boolean): Promise<boolean> =>
     ipcRenderer.invoke('clips:move', draggedId, targetId, after),
+  importClips: (): Promise<ImportResult> => ipcRenderer.invoke('clips:import'),
+  exportClips: (): Promise<ExportResult> => ipcRenderer.invoke('clips:export'),
+  getSettings: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
+  setSettings: (partial: Partial<Settings>): Promise<Settings> =>
+    ipcRenderer.invoke('settings:set', partial),
   toggleDevTools: (): Promise<boolean> => ipcRenderer.invoke('devtools:toggle'),
 });

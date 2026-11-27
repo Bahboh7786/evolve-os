@@ -24,7 +24,7 @@ body::before {
   position: fixed;
   inset: 0;
   border-radius: 10px;
-  background: rgba(18, 19, 20, 0.85);
+  background: rgba(18, 19, 20, var(--glass-alpha, 0.85));
   z-index: -1;
   pointer-events: none;
 }
@@ -211,6 +211,17 @@ h1 {
   opacity: 0.4;
 }
 
+/* The clip the dropdown actions (Save/Edit) act on. */
+.clip.selected {
+  border-color: #6a8cff;
+  background: rgba(52, 64, 100, 0.5);
+}
+
+.pin {
+  font-size: 0.85rem;
+  margin-right: 0.3rem;
+}
+
 .clip-text {
   flex: 1;
   overflow: hidden;
@@ -235,4 +246,108 @@ h1 {
   color: #4a4a4a;
   text-align: center;
   padding: 1rem 0;
+}
+
+/* Modal dialogs (Edit, Settings) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  -webkit-app-region: no-drag;
+}
+
+.modal-overlay.hidden {
+  display: none;
+}
+
+.modal {
+  background: #1c1d1f;
+  border: 1px solid #2a2b2e;
+  border-radius: 10px;
+  padding: 1rem;
+  min-width: 18rem;
+  max-width: 90%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #e8e8e8;
+}
+
+.modal textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.9rem;
+  color: #cfcfcf;
+  background: #2e3033;
+  border: 1px solid #3a3c40;
+  border-radius: 6px;
+  outline: none;
+  font-family: inherit;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #cfcfcf;
+  font-size: 0.9rem;
+}
+
+.settings-row input[type='number'] {
+  width: 5rem;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.85rem;
+  color: #cfcfcf;
+  background: #2e3033;
+  border: 1px solid #3a3c40;
+  border-radius: 6px;
+  outline: none;
+}
+
+.settings-row input[type='range'] {
+  flex: 1;
+}
+
+/* Transient toast message */
+.toast {
+  position: fixed;
+  bottom: 1.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #242527;
+  border: 1px solid #3a3c40;
+  color: #e8e8e8;
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 200;
+}
+
+.toast.show {
+  opacity: 1;
 }

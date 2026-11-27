@@ -1,26 +1,83 @@
-import { ipcMain } from 'electron';
+import { BrowserWindow, dialog, ipcMain } from 'electron';
+import fs from 'node:fs';
 import {
   addClip,
   clearAllClips,
   copyClipToSystem,
   deleteClip,
+  editClip,
+  getAllClips,
+  importClips,
   listClips,
   moveClip,
   redoClips,
+  togglePin,
   undoClips,
 } from './store';
+import { applySettings, getSettings } from './settings';
 
 // Expose the store's functions to the renderer over IPC.
-export function registerIpcHandlers() {
+export function registerIpcHandlers(getWindow: () => BrowserWindow | null) {
   ipcMain.handle('clips:list', () => listClips());
   ipcMain.handle('clips:copy', (_event, id: number) => copyClipToSystem(id));
   ipcMain.handle('clips:add', (_event, content: string) => addClip(content));
   ipcMain.handle('clips:delete', (_event, id: number) => deleteClip(id));
+  ipcMain.handle('clips:pin', (_event, id: number) => togglePin(id));
+  ipcMain.handle('clips:edit', (_event, id: number, content: string) =>
+    editClip(id, content),
+  );
   ipcMain.handle('clips:clear', () => clearAllClips());
   ipcMain.handle('clips:undo', () => undoClips());
   ipcMain.handle('clips:redo', () => redoClips());
   ipcMain.handle('clips:move', (_event, draggedId: number, targetId: number, after: boolean) =>
     moveClip(draggedId, targetId, after),
+  );
+
+  ipcMain.handle('clips:export', async () => {
+    const win = getWindow();
+    const options = {
+      title: 'Export clips',
+      defaultPath: 'evolve-os-clips.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const res = win
+      ? await dialog.showSaveDialog(win, options)
+      : await dialog.showSaveDialog(options);
+    if (res.canceled || !res.filePath) return { canceled: true };
+
+    const clips = getAllClips();
+    fs.writeFileSync(res.filePath, JSON.stringify(clips, null, 2));
+    return { canceled: false, path: res.filePath, count: clips.length };
+  });
+
+  ipcMain.handle('clips:import', async () => {
+    const win = getWindow();
+    const options = {
+      title: 'Import clips',
+      properties: ['openFile' as const],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const res = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
+    if (res.canceled || res.filePaths.length === 0) return { canceled: true };
+
+    try {
+      const raw = fs.readFileSync(res.filePaths[0], 'utf8');
+      const entries = JSON.parse(raw);
+      if (!Array.isArray(entries)) {
+        return { canceled: false, error: 'Import file must be a JSON array' };
+      }
+      const added = importClips(entries);
+      return { canceled: false, count: added };
+    } catch {
+      return { canceled: false, error: 'Could not read that file as JSON' };
+    }
+  });
+
+  ipcMain.handle('settings:get', () => getSettings());
+  ipcMain.handle('settings:set', (_event, partial) =>
+    applySettings(getWindow(), partial),
   );
 
   ipcMain.handle('devtools:toggle', (event) => {

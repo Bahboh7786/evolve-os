@@ -11,9 +11,29 @@ const searchInput = document.getElementById('search') as HTMLInputElement;
 const addInput = document.getElementById('add-input') as HTMLInputElement;
 const addBtn = document.getElementById('add-btn') as HTMLButtonElement;
 
+const menuSave = document.getElementById('menu-save') as HTMLButtonElement;
+const menuEdit = document.getElementById('menu-edit') as HTMLButtonElement;
+const menuImport = document.getElementById('menu-import') as HTMLButtonElement;
+const menuExport = document.getElementById('menu-export') as HTMLButtonElement;
+const menuSettings = document.getElementById('menu-settings') as HTMLButtonElement;
+
+const overlay = document.getElementById('modal-overlay') as HTMLDivElement;
+const editModal = document.getElementById('edit-modal') as HTMLDivElement;
+const editTextarea = document.getElementById('edit-textarea') as HTMLTextAreaElement;
+const editCancelBtn = document.getElementById('edit-cancel') as HTMLButtonElement;
+const editSaveBtn = document.getElementById('edit-save') as HTMLButtonElement;
+const settingsModal = document.getElementById('settings-modal') as HTMLDivElement;
+const setAlwaysOnTop = document.getElementById('set-always-on-top') as HTMLInputElement;
+const setOpacity = document.getElementById('set-opacity') as HTMLInputElement;
+const setPoll = document.getElementById('set-poll') as HTMLInputElement;
+const settingsCloseBtn = document.getElementById('settings-close') as HTMLButtonElement;
+const toast = document.getElementById('toast') as HTMLDivElement;
+
 let searchTerm = '';
 let allClips: Clip[] = [];
+let selectedId: number | null = null;
 let draggedId: number | null = null;
+let toastTimer: number | null = null;
 
 function render(clips: Clip[]) {
   listEl.innerHTML = '';
@@ -27,9 +47,17 @@ function render(clips: Clip[]) {
   for (const clip of clips) {
     const li = document.createElement('li');
     li.className = 'clip';
+    if (clip.id === selectedId) li.classList.add('selected');
     li.title = 'Click to copy · drag to reorder';
     li.draggable = true;
     li.dataset.id = String(clip.id);
+
+    if (clip.pinned) {
+      const pin = document.createElement('span');
+      pin.className = 'pin';
+      pin.textContent = '📌';
+      li.appendChild(pin);
+    }
 
     const text = document.createElement('span');
     text.className = 'clip-text';
@@ -46,7 +74,11 @@ function render(clips: Clip[]) {
     });
     li.appendChild(del);
 
-    li.addEventListener('click', () => copyClip(clip));
+    li.addEventListener('click', () => {
+      selectedId = clip.id;
+      updateSelectionHighlight();
+      copyClip(clip);
+    });
 
     li.addEventListener('dragstart', (event) => {
       draggedId = clip.id;
@@ -79,12 +111,22 @@ function render(clips: Clip[]) {
   }
 }
 
+function updateSelectionHighlight() {
+  listEl.querySelectorAll('.clip').forEach((el) => {
+    el.classList.toggle(
+      'selected',
+      (el as HTMLElement).dataset.id === String(selectedId),
+    );
+  });
+}
+
 async function copyClip(clip: Clip) {
   await window.evolveOS.copyClip(clip.id);
 }
 
 async function removeClip(id: number) {
   await window.evolveOS.deleteClip(id);
+  if (selectedId === id) selectedId = null;
   refresh();
 }
 
@@ -102,11 +144,49 @@ function moveClip(fromId: number, targetId: number, after: boolean) {
 
 async function refresh() {
   allClips = await window.evolveOS.getClips();
+  if (selectedId !== null && !allClips.some((c) => c.id === selectedId)) {
+    selectedId = null;
+  }
   const term = searchTerm.trim().toLowerCase();
   const filtered = term
     ? allClips.filter((clip) => clip.content.toLowerCase().includes(term))
     : allClips;
   render(filtered);
+}
+
+function showToast(message: string) {
+  toast.textContent = message;
+  toast.classList.add('show');
+  if (toastTimer !== null) clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+function closeMenu() {
+  menuDropdown.classList.add('hidden');
+}
+
+function closeModals() {
+  editModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  overlay.classList.add('hidden');
+}
+
+function openEditModal() {
+  const clip = allClips.find((c) => c.id === selectedId);
+  if (!clip) return;
+  editTextarea.value = clip.content;
+  editModal.classList.remove('hidden');
+  overlay.classList.remove('hidden');
+  editTextarea.focus();
+}
+
+async function openSettingsModal() {
+  const s = await window.evolveOS.getSettings();
+  setAlwaysOnTop.checked = s.alwaysOnTop;
+  setOpacity.value = String(s.glassOpacity);
+  setPoll.value = String(s.pollIntervalMs);
+  settingsModal.classList.remove('hidden');
+  overlay.classList.remove('hidden');
 }
 
 undoBtn.addEventListener('click', async () => {
@@ -121,6 +201,7 @@ redoBtn.addEventListener('click', async () => {
 
 clearBtn.addEventListener('click', async () => {
   await window.evolveOS.clearClips();
+  selectedId = null;
   refresh();
 });
 
@@ -146,9 +227,95 @@ menuBtn.addEventListener('click', (event) => {
   menuDropdown.classList.toggle('hidden');
 });
 
+menuSave.addEventListener('click', async () => {
+  closeMenu();
+  if (selectedId === null) {
+    showToast('Select a clip first');
+    return;
+  }
+  await window.evolveOS.togglePin(selectedId);
+  refresh();
+});
+
+menuEdit.addEventListener('click', () => {
+  closeMenu();
+  if (selectedId === null) {
+    showToast('Select a clip first');
+    return;
+  }
+  openEditModal();
+});
+
+menuImport.addEventListener('click', async () => {
+  closeMenu();
+  const res = await window.evolveOS.importClips();
+  if (res.canceled) return;
+  if (res.error) {
+    showToast(res.error);
+    return;
+  }
+  showToast(`Imported ${res.count} clip${res.count === 1 ? '' : 's'}`);
+  refresh();
+});
+
+menuExport.addEventListener('click', async () => {
+  closeMenu();
+  const res = await window.evolveOS.exportClips();
+  if (res.canceled) return;
+  showToast(`Exported ${res.count} clip${res.count === 1 ? '' : 's'}`);
+});
+
+menuSettings.addEventListener('click', () => {
+  closeMenu();
+  openSettingsModal();
+});
+
+editCancelBtn.addEventListener('click', closeModals);
+
+editSaveBtn.addEventListener('click', async () => {
+  const value = editTextarea.value;
+  if (!value.trim() || selectedId === null) return;
+  const ok = await window.evolveOS.editClip(selectedId, value);
+  closeModals();
+  if (!ok) showToast('That exact text is already in your history');
+  refresh();
+});
+
+editTextarea.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.ctrlKey) {
+    event.preventDefault();
+    editSaveBtn.click();
+  }
+});
+
+settingsCloseBtn.addEventListener('click', closeModals);
+
+setAlwaysOnTop.addEventListener('change', () => {
+  window.evolveOS.setSettings({ alwaysOnTop: setAlwaysOnTop.checked });
+});
+
+setOpacity.addEventListener('input', () => {
+  document.documentElement.style.setProperty('--glass-alpha', setOpacity.value);
+});
+
+setOpacity.addEventListener('change', () => {
+  window.evolveOS.setSettings({ glassOpacity: Number(setOpacity.value) });
+});
+
+setPoll.addEventListener('change', () => {
+  const value = Number(setPoll.value);
+  if (Number.isFinite(value) && value >= 250) {
+    window.evolveOS.setSettings({ pollIntervalMs: value });
+  }
+});
+
+overlay.addEventListener('click', (event) => {
+  if (event.target === overlay) closeModals();
+});
+
 // Close the menu when clicking anywhere else.
 document.addEventListener('click', () => {
-  menuDropdown.classList.add('hidden');
+  closeMenu();
 });
 
 // Keyboard shortcuts.
@@ -160,6 +327,11 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     window.evolveOS.redo().then(refresh);
   }
+});
+
+// Apply the persisted glass opacity on startup.
+window.evolveOS.getSettings().then((s) => {
+  document.documentElement.style.setProperty('--glass-alpha', String(s.glassOpacity));
 });
 
 setInterval(refresh, 1000);

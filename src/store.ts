@@ -20,11 +20,11 @@ const redoStack: ClipRow[][] = [];
 const selectRow = db.prepare(
   'SELECT id, content, type, hash, pinned, created_at, position FROM clips WHERE id = ?',
 );
-const selectAll = db.prepare(
-  'SELECT id, content, type, hash, pinned, created_at, position FROM clips',
+const selectUnpinned = db.prepare(
+  'SELECT id, content, type, hash, pinned, created_at, position FROM clips WHERE pinned = 0',
 );
 const deleteById = db.prepare('DELETE FROM clips WHERE id = ?');
-const deleteAll = db.prepare('DELETE FROM clips');
+const deleteUnpinned = db.prepare('DELETE FROM clips WHERE pinned = 0');
 const insertRow = db.prepare(
   `INSERT OR REPLACE INTO clips (id, content, type, hash, pinned, created_at, position)
    VALUES (@id, @content, @type, @hash, @pinned, @created_at, @position)`,
@@ -33,7 +33,18 @@ const insertNewClip = db.prepare(
   `INSERT OR IGNORE INTO clips (content, type, hash, position, created_at)
    VALUES (@content, 'text', @hash, @created_at, @created_at)`,
 );
+const insertImported = db.prepare(
+  `INSERT OR IGNORE INTO clips (content, type, hash, pinned, position, created_at)
+   VALUES (@content, @type, @hash, @pinned, @created_at, @created_at)`,
+);
 const updatePosition = db.prepare('UPDATE clips SET position = ? WHERE id = ?');
+const togglePinned = db.prepare(
+  'UPDATE clips SET pinned = CASE pinned WHEN 0 THEN 1 ELSE 0 END WHERE id = ?',
+);
+const updateContent = db.prepare(
+  'UPDATE clips SET content = @content, hash = @hash WHERE id = @id',
+);
+const findByHash = db.prepare('SELECT id FROM clips WHERE hash = ? AND id != ?');
 
 export function listClips() {
   return db
@@ -68,6 +79,28 @@ export async function addClip(content: string): Promise<boolean> {
   return true;
 }
 
+export function togglePin(id: number): boolean {
+  const row = selectRow.get(id) as ClipRow | undefined;
+  if (!row) return false;
+  togglePinned.run(id);
+  return true;
+}
+
+export function editClip(id: number, content: string): boolean {
+  const text = content;
+  if (!text.trim()) return false;
+
+  const row = selectRow.get(id) as ClipRow | undefined;
+  if (!row) return false;
+
+  const hash = createHash('sha256').update(text).digest('hex');
+  // Reject if the new text already exists on a different clip.
+  if (findByHash.get(hash, id)) return false;
+
+  updateContent.run({ content: text, hash, id });
+  return true;
+}
+
 export function deleteClip(id: number): boolean {
   const row = selectRow.get(id) as ClipRow | undefined;
   if (!row) return false;
@@ -78,8 +111,9 @@ export function deleteClip(id: number): boolean {
 }
 
 export function clearAllClips(): boolean {
-  const rows = selectAll.all() as ClipRow[];
-  deleteAll.run();
+  // Pinned clips are "saved" and survive a clear.
+  const rows = selectUnpinned.all() as ClipRow[];
+  deleteUnpinned.run();
   if (rows.length > 0) {
     undoStack.push(rows);
     redoStack.length = 0;
@@ -136,4 +170,44 @@ export function moveClip(
   });
   tx();
   return true;
+}
+
+// Full list (no LIMIT) for export.
+export function getAllClips() {
+  return db
+    .prepare(
+      'SELECT content, type, pinned, created_at FROM clips ORDER BY position DESC, id DESC',
+    )
+    .all();
+}
+
+// Import from an array of entries (already JSON-parsed by the caller).
+// Returns how many clips were actually added (duplicates are skipped).
+export function importClips(
+  entries: Array<{
+    content: string;
+    type?: string;
+    pinned?: number;
+    created_at?: number;
+  }>,
+): number {
+  let added = 0;
+  const tx = db.transaction(() => {
+    for (const e of entries) {
+      const content = e.content;
+      if (!content) continue;
+      const hash = createHash('sha256').update(content).digest('hex');
+      const created_at = e.created_at ?? Date.now();
+      const info = insertImported.run({
+        content,
+        type: e.type ?? 'text',
+        hash,
+        pinned: e.pinned ?? 0,
+        created_at,
+      });
+      if (info.changes > 0) added += 1;
+    }
+  });
+  tx();
+  return added;
 }

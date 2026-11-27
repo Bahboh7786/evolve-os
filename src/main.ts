@@ -5,6 +5,7 @@ import db from './db';
 import { startClipboardWatcher } from './clipboard';
 import { registerIpcHandlers } from './ipc';
 import { createTray } from './tray';
+import { loadSettings, getSettings } from './settings';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -18,10 +19,11 @@ let mainWindow: BrowserWindow | null = null;
 let isQuitting = false;
 
 const createWindow = () => {
+  const settings = getSettings();
   mainWindow = new BrowserWindow({
     width: 800,
     height: 600,
-    alwaysOnTop: true,
+    alwaysOnTop: settings.alwaysOnTop,
     frame: false,
     transparent: true,
     webPreferences: {
@@ -47,13 +49,15 @@ const createWindow = () => {
 };
 
 app.whenReady().then(() => {
+  const settings = loadSettings();
+
   const { count } = db
     .prepare('SELECT COUNT(*) AS count FROM clips')
     .get() as { count: number };
   console.log(`Clips in the database: ${count}`);
 
-  startClipboardWatcher();
-  registerIpcHandlers();
+  startClipboardWatcher(settings.pollIntervalMs);
+  registerIpcHandlers(() => mainWindow);
   createWindow();
   createTray(() => mainWindow);
 
