@@ -447,7 +447,7 @@ h3 {
   width: 3.5rem;
 }
 
-.file-info {
+.media-info {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -456,18 +456,15 @@ h3 {
   overflow: hidden;
 }
 
-.file-name {
+.info-line {
   color: #cfcfcf;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.file-path {
+.info-line.muted {
   color: #6a6a6a;
   font-size: 0.75rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

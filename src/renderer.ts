@@ -117,6 +117,25 @@ function render(clips: Clip[]) {
   }
 }
 
+function formatBytes(bytes: number): string {
+  if (!bytes) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatType(mime?: string): string {
+  if (!mime) return '';
+  return mime.split('/')[1]?.toUpperCase() ?? mime.toUpperCase();
+}
+
+function infoLine(text: string, muted: boolean): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = muted ? 'info-line muted' : 'info-line';
+  span.textContent = text;
+  return span;
+}
+
 function renderImages(images: ImageItem[]) {
   imageList.innerHTML = '';
 
@@ -137,19 +156,20 @@ function renderImages(images: ImageItem[]) {
     thumb.alt = '';
     li.appendChild(thumb);
 
+    const info = document.createElement('div');
+    info.className = 'media-info';
     if (isFile) {
-      const info = document.createElement('div');
-      info.className = 'file-info';
-      const name = document.createElement('span');
-      name.className = 'file-name';
-      name.textContent = img.name ?? '';
-      const p = document.createElement('span');
-      p.className = 'file-path';
-      p.textContent = img.path ?? '';
-      info.appendChild(name);
-      info.appendChild(p);
-      li.appendChild(info);
+      info.appendChild(infoLine(img.name ?? '', false));
+      info.appendChild(infoLine(img.path ?? '', true));
+      info.appendChild(infoLine(formatBytes(img.size ?? 0), true));
+    } else {
+      const meta =
+        `${img.width} × ${img.height} · ${formatBytes(img.size ?? 0)}` +
+        (img.mime ? ` · ${formatType(img.mime)}` : '');
+      info.appendChild(infoLine(meta, false));
+      if (img.url) info.appendChild(infoLine(img.url, true));
     }
+    li.appendChild(info);
 
     const del = document.createElement('button');
     del.className = 'delete';

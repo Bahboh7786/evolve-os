@@ -13,6 +13,9 @@ interface ImageItem {
   kind: 'image' | 'file';
   width: number;
   height: number;
+  size?: number;
+  mime?: string;
+  url?: string;
   created_at: number;
   thumb: string;
   path?: string;

@@ -45,6 +45,9 @@ db.exec(`
     width      INTEGER NOT NULL,
     height     INTEGER NOT NULL,
     kind       TEXT NOT NULL DEFAULT 'image',
+    size       INTEGER NOT NULL DEFAULT 0,
+    mime       TEXT,
+    url        TEXT,
     path       TEXT,
     name       TEXT,
     created_at INTEGER NOT NULL,
@@ -52,12 +55,21 @@ db.exec(`
   );
 `);
 
-// Migration: older images tables (before file-copy support) lack kind/path/name.
+// Migration: older images tables lack the newer metadata columns.
 const imgCols = db.prepare(`PRAGMA table_info(images)`).all() as Array<{
   name: string;
 }>;
 if (!imgCols.some((c) => c.name === 'kind')) {
   db.exec(`ALTER TABLE images ADD COLUMN kind TEXT NOT NULL DEFAULT 'image'`);
+}
+if (!imgCols.some((c) => c.name === 'size')) {
+  db.exec(`ALTER TABLE images ADD COLUMN size INTEGER NOT NULL DEFAULT 0`);
+}
+if (!imgCols.some((c) => c.name === 'mime')) {
+  db.exec(`ALTER TABLE images ADD COLUMN mime TEXT`);
+}
+if (!imgCols.some((c) => c.name === 'url')) {
+  db.exec(`ALTER TABLE images ADD COLUMN url TEXT`);
 }
 if (!imgCols.some((c) => c.name === 'path')) {
   db.exec(`ALTER TABLE images ADD COLUMN path TEXT`);
@@ -65,6 +77,8 @@ if (!imgCols.some((c) => c.name === 'path')) {
 if (!imgCols.some((c) => c.name === 'name')) {
   db.exec(`ALTER TABLE images ADD COLUMN name TEXT`);
 }
+// Backfill byte size from the stored blob for existing image rows.
+db.exec(`UPDATE images SET size = length(data) WHERE size = 0 AND kind = 'image'`);
 
 console.log(`Database ready at: ${dbPath}`);
 

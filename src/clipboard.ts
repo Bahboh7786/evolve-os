@@ -10,12 +10,12 @@ const insertClip = db.prepare(`
   VALUES (@content, 'text', @hash, @created_at, @created_at)
 `);
 const insertImage = db.prepare(`
-  INSERT OR IGNORE INTO images (hash, data, width, height, kind, position, created_at)
-  VALUES (@hash, @data, @width, @height, 'image', @created_at, @created_at)
+  INSERT OR IGNORE INTO images (hash, data, width, height, kind, size, mime, url, position, created_at)
+  VALUES (@hash, @data, @width, @height, 'image', @size, @mime, @url, @created_at, @created_at)
 `);
 const insertFile = db.prepare(`
-  INSERT OR IGNORE INTO images (hash, data, width, height, kind, path, name, position, created_at)
-  VALUES (@hash, @data, @width, @height, 'file', @path, @name, @created_at, @created_at)
+  INSERT OR IGNORE INTO images (hash, data, width, height, kind, size, mime, path, name, position, created_at)
+  VALUES (@hash, @data, @width, @height, 'file', @size, @mime, @path, @name, @created_at, @created_at)
 `);
 
 // A single signature that identifies whatever is currently on the clipboard
@@ -41,18 +41,45 @@ const IMAGE_EXTENSIONS = [
   '.ico',
   '.avif',
 ];
+const EXT_TO_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon',
+  '.avif': 'image/avif',
+};
 const FILE_THUMB_MAX = 160;
+
+// When an image is copied from a webpage, the clipboard's text/html holds an
+// <img src="…"> — pull that URL out so we can record the source.
+async function extractSourceUrl(
+  items: Electron.ClipboardItem[],
+): Promise<string | null> {
+  for (const item of items) {
+    if (!item.types.includes('text/html')) continue;
+    const blob = (await item.getType('text/html')) as Blob;
+    const html = await blob.text();
+    const m = html.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
+    if (m) return m[1];
+  }
+  return null;
+}
 
 async function extractImage(
   items: Electron.ClipboardItem[],
-): Promise<Buffer | null> {
+): Promise<{ data: Buffer; mime: string; url: string | null } | null> {
   for (const item of items) {
     const type = IMAGE_TYPES.find((t) => item.types.includes(t));
     if (!type) continue;
     const blob = (await item.getType(type)) as Blob;
     const buf = Buffer.from(await blob.arrayBuffer());
     const img = nativeImage.createFromBuffer(buf);
-    if (!img.isEmpty()) return img.toPNG();
+    if (!img.isEmpty()) {
+      return { data: img.toPNG(), mime: type, url: await extractSourceUrl(items) };
+    }
   }
   return null;
 }
@@ -80,19 +107,22 @@ async function checkClipboard() {
   const items = await clipboard.read();
 
   // 1. Image content.
-  const png = await extractImage(items);
-  if (png) {
-    const hash = createHash('sha256').update(png).digest('hex');
+  const img = await extractImage(items);
+  if (img) {
+    const hash = createHash('sha256').update(img.data).digest('hex');
     const signature = 'image:' + hash;
     if (signature === lastSignature) return;
     lastSignature = signature;
 
-    const size = nativeImage.createFromBuffer(png).getSize();
+    const size = nativeImage.createFromBuffer(img.data).getSize();
     const info = insertImage.run({
       hash,
-      data: png,
+      data: img.data,
       width: size.width,
       height: size.height,
+      size: img.data.length,
+      mime: img.mime,
+      url: img.url,
       created_at: Date.now(),
     });
     if (info.changes > 0) {
@@ -113,17 +143,17 @@ async function checkClipboard() {
     } catch {
       return; // file was moved/deleted between copy and poll.
     }
-    const img = nativeImage.createFromBuffer(raw);
-    if (img.isEmpty()) return;
+    const image = nativeImage.createFromBuffer(raw);
+    if (image.isEmpty()) return;
 
     const hash = createHash('sha256').update(filePath).digest('hex');
     const signature = 'file:' + hash;
     if (signature === lastSignature) return;
     lastSignature = signature;
 
-    const size = img.getSize();
+    const size = image.getSize();
     const scale = Math.min(1, FILE_THUMB_MAX / size.width, FILE_THUMB_MAX / size.height);
-    const thumb = img.resize({
+    const thumb = image.resize({
       width: Math.round(size.width * scale),
       height: Math.round(size.height * scale),
     });
@@ -133,6 +163,8 @@ async function checkClipboard() {
       data: thumb.toPNG(),
       width: size.width,
       height: size.height,
+      size: raw.length,
+      mime: EXT_TO_MIME[path.extname(filePath).toLowerCase()] ?? null,
       path: filePath,
       name: path.basename(filePath),
       created_at: Date.now(),

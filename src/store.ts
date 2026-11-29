@@ -21,6 +21,9 @@ export type ImageRow = {
   width: number;
   height: number;
   kind: string;
+  size: number;
+  mime: string | null;
+  url: string | null;
   path: string | null;
   name: string | null;
   created_at: number;
@@ -234,16 +237,16 @@ const imageUndoStack: ImageRow[][] = [];
 const imageRedoStack: ImageRow[][] = [];
 
 const selectImage = db.prepare(
-  'SELECT id, hash, data, width, height, kind, path, name, created_at, position FROM images WHERE id = ?',
+  'SELECT id, hash, data, width, height, kind, size, mime, url, path, name, created_at, position FROM images WHERE id = ?',
 );
 const selectAllImages = db.prepare(
-  'SELECT id, hash, data, width, height, kind, path, name, created_at, position FROM images',
+  'SELECT id, hash, data, width, height, kind, size, mime, url, path, name, created_at, position FROM images',
 );
 const deleteImageById = db.prepare('DELETE FROM images WHERE id = ?');
 const deleteAllImages = db.prepare('DELETE FROM images');
 const insertImageRow = db.prepare(
-  `INSERT OR REPLACE INTO images (id, hash, data, width, height, kind, path, name, created_at, position)
-   VALUES (@id, @hash, @data, @width, @height, @kind, @path, @name, @created_at, @position)`,
+  `INSERT OR REPLACE INTO images (id, hash, data, width, height, kind, size, mime, url, path, name, created_at, position)
+   VALUES (@id, @hash, @data, @width, @height, @kind, @size, @mime, @url, @path, @name, @created_at, @position)`,
 );
 
 const THUMB_MAX = 256;
@@ -252,7 +255,7 @@ const THUMB_MAX = 256;
 export function listImages() {
   const rows = db
     .prepare(
-      'SELECT id, data, width, height, kind, path, name, created_at FROM images ORDER BY position DESC, id DESC LIMIT 200',
+      'SELECT id, data, width, height, kind, size, mime, url, path, name, created_at FROM images ORDER BY position DESC, id DESC LIMIT 200',
     )
     .all() as Array<{
     id: number;
@@ -260,6 +263,9 @@ export function listImages() {
     width: number;
     height: number;
     kind: string;
+    size: number;
+    mime: string | null;
+    url: string | null;
     path: string | null;
     name: string | null;
     created_at: number;
@@ -281,6 +287,9 @@ export function listImages() {
       kind: row.kind as 'image' | 'file',
       width: row.width,
       height: row.height,
+      size: row.size,
+      mime: row.mime ?? undefined,
+      url: row.url ?? undefined,
       created_at: row.created_at,
       thumb: img.toDataURL(),
       path: row.path ?? undefined,
