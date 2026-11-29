@@ -88,12 +88,46 @@ h1 {
   color: #6a6a6a;
 }
 
+.clipboard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
 h3 {
-  margin: 0 0 1.25rem;
+  margin: 0;
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.4px;
   color: #a0a0a0;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.tab {
+  padding: 0.3rem 0.55rem;
+  font-size: 1rem;
+  line-height: 1;
+  background: rgba(28, 29, 31, 0.5);
+  color: #5f5f5f;
+  border: 1px solid #2a2b2e;
+  border-radius: 6px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.tab:hover {
+  color: #cfcfcf;
+}
+
+.tab.active {
+  color: #e8e8e8;
+  background: rgba(46, 50, 58, 0.6);
+  border-color: #6a8cff;
 }
 
 /* Quick-add: type text and hit "Ctrl+C" to copy it. */
