@@ -88,6 +88,14 @@ h1 {
   color: #6a6a6a;
 }
 
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #a0a0a0;
+}
+
 /* Quick-add: type text and hit "Ctrl+C" to copy it. */
 .add-row {
   display: flex;
