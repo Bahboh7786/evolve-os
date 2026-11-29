@@ -20,6 +20,9 @@ export type ImageRow = {
   data: Buffer;
   width: number;
   height: number;
+  kind: string;
+  path: string | null;
+  name: string | null;
   created_at: number;
   position: number;
 };
@@ -231,16 +234,16 @@ const imageUndoStack: ImageRow[][] = [];
 const imageRedoStack: ImageRow[][] = [];
 
 const selectImage = db.prepare(
-  'SELECT id, hash, data, width, height, created_at, position FROM images WHERE id = ?',
+  'SELECT id, hash, data, width, height, kind, path, name, created_at, position FROM images WHERE id = ?',
 );
 const selectAllImages = db.prepare(
-  'SELECT id, hash, data, width, height, created_at, position FROM images',
+  'SELECT id, hash, data, width, height, kind, path, name, created_at, position FROM images',
 );
 const deleteImageById = db.prepare('DELETE FROM images WHERE id = ?');
 const deleteAllImages = db.prepare('DELETE FROM images');
 const insertImageRow = db.prepare(
-  `INSERT OR REPLACE INTO images (id, hash, data, width, height, created_at, position)
-   VALUES (@id, @hash, @data, @width, @height, @created_at, @position)`,
+  `INSERT OR REPLACE INTO images (id, hash, data, width, height, kind, path, name, created_at, position)
+   VALUES (@id, @hash, @data, @width, @height, @kind, @path, @name, @created_at, @position)`,
 );
 
 const THUMB_MAX = 256;
@@ -249,31 +252,39 @@ const THUMB_MAX = 256;
 export function listImages() {
   const rows = db
     .prepare(
-      'SELECT id, data, width, height, created_at FROM images ORDER BY position DESC, id DESC LIMIT 200',
+      'SELECT id, data, width, height, kind, path, name, created_at FROM images ORDER BY position DESC, id DESC LIMIT 200',
     )
     .all() as Array<{
     id: number;
     data: Buffer;
     width: number;
     height: number;
+    kind: string;
+    path: string | null;
+    name: string | null;
     created_at: number;
   }>;
   return rows.map((row) => {
     let img = nativeImage.createFromBuffer(row.data);
-    // Only downscale — never upscale a tiny image.
-    if (row.width > THUMB_MAX || row.height > THUMB_MAX) {
-      const scale = Math.min(THUMB_MAX / row.width, THUMB_MAX / row.height);
-      img = img.resize({
-        width: Math.round(row.width * scale),
-        height: Math.round(row.height * scale),
-      });
+    if (row.kind !== 'file') {
+      // Image content: downscale the full image to a thumbnail (never upscale).
+      if (row.width > THUMB_MAX || row.height > THUMB_MAX) {
+        const scale = Math.min(THUMB_MAX / row.width, THUMB_MAX / row.height);
+        img = img.resize({
+          width: Math.round(row.width * scale),
+          height: Math.round(row.height * scale),
+        });
+      }
     }
     return {
       id: row.id,
+      kind: row.kind as 'image' | 'file',
       width: row.width,
       height: row.height,
       created_at: row.created_at,
       thumb: img.toDataURL(),
+      path: row.path ?? undefined,
+      name: row.name ?? undefined,
     };
   });
 }
@@ -281,6 +292,11 @@ export function listImages() {
 export async function copyImageToSystem(id: number): Promise<boolean> {
   const row = selectImage.get(id) as ImageRow | undefined;
   if (!row) return false;
+  if (row.kind === 'file') {
+    // Copy the file's path as text (re-copying the file itself is a TODO).
+    if (row.path) await clipboard.writeText(row.path);
+    return true;
+  }
   const blob = new Blob([new Uint8Array(row.data)], { type: 'image/png' });
   await clipboard.write([new ClipboardItem({ 'image/png': blob })]);
   return true;

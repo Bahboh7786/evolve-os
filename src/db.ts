@@ -44,10 +44,27 @@ db.exec(`
     data       BLOB NOT NULL,
     width      INTEGER NOT NULL,
     height     INTEGER NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'image',
+    path       TEXT,
+    name       TEXT,
     created_at INTEGER NOT NULL,
     position   INTEGER NOT NULL DEFAULT 0
   );
 `);
+
+// Migration: older images tables (before file-copy support) lack kind/path/name.
+const imgCols = db.prepare(`PRAGMA table_info(images)`).all() as Array<{
+  name: string;
+}>;
+if (!imgCols.some((c) => c.name === 'kind')) {
+  db.exec(`ALTER TABLE images ADD COLUMN kind TEXT NOT NULL DEFAULT 'image'`);
+}
+if (!imgCols.some((c) => c.name === 'path')) {
+  db.exec(`ALTER TABLE images ADD COLUMN path TEXT`);
+}
+if (!imgCols.some((c) => c.name === 'name')) {
+  db.exec(`ALTER TABLE images ADD COLUMN name TEXT`);
+}
 
 console.log(`Database ready at: ${dbPath}`);
 

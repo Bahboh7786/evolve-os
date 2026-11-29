@@ -126,15 +126,30 @@ function renderImages(images: ImageItem[]) {
   }
 
   for (const img of images) {
+    const isFile = img.kind === 'file';
     const li = document.createElement('li');
-    li.className = 'media';
-    li.title = 'Click to copy image';
+    li.className = isFile ? 'media file' : 'media';
+    li.title = isFile ? 'Click to copy path' : 'Click to copy image';
 
     const thumb = document.createElement('img');
-    thumb.className = 'thumb';
+    thumb.className = isFile ? 'thumb small' : 'thumb';
     thumb.src = img.thumb;
     thumb.alt = '';
     li.appendChild(thumb);
+
+    if (isFile) {
+      const info = document.createElement('div');
+      info.className = 'file-info';
+      const name = document.createElement('span');
+      name.className = 'file-name';
+      name.textContent = img.name ?? '';
+      const p = document.createElement('span');
+      p.className = 'file-path';
+      p.textContent = img.path ?? '';
+      info.appendChild(name);
+      info.appendChild(p);
+      li.appendChild(info);
+    }
 
     const del = document.createElement('button');
     del.className = 'delete';

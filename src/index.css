@@ -436,3 +436,38 @@ h3 {
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.3);
 }
+
+/* File copies: shorter row (2 text lines) with a smaller thumbnail. */
+.media.file {
+  height: 4.8rem;
+}
+
+.thumb.small {
+  height: 3.5rem;
+  width: 3.5rem;
+}
+
+.file-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  overflow: hidden;
+}
+
+.file-name {
+  color: #cfcfcf;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-path {
+  color: #6a6a6a;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -10,10 +10,13 @@ interface Clip {
 
 interface ImageItem {
   id: number;
+  kind: 'image' | 'file';
   width: number;
   height: number;
   created_at: number;
   thumb: string;
+  path?: string;
+  name?: string;
 }
 
 interface Settings {
