@@ -8,6 +8,14 @@ interface Clip {
   created_at: number;
 }
 
+interface ImageItem {
+  id: number;
+  width: number;
+  height: number;
+  created_at: number;
+  thumb: string;
+}
+
 interface Settings {
   alwaysOnTop: boolean;
   glassOpacity: number;
@@ -38,6 +46,12 @@ interface Window {
     undo(): Promise<boolean>;
     redo(): Promise<boolean>;
     moveClip(draggedId: number, targetId: number, after: boolean): Promise<boolean>;
+    getImages(): Promise<ImageItem[]>;
+    copyImage(id: number): Promise<boolean>;
+    deleteImage(id: number): Promise<boolean>;
+    clearImages(): Promise<boolean>;
+    undoImages(): Promise<boolean>;
+    redoImages(): Promise<boolean>;
     importClips(): Promise<ImportResult>;
     exportClips(): Promise<ExportResult>;
     getSettings(): Promise<Settings>;

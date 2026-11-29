@@ -16,6 +16,16 @@ contextBridge.exposeInMainWorld('evolveOS', {
   redo: (): Promise<boolean> => ipcRenderer.invoke('clips:redo'),
   moveClip: (draggedId: number, targetId: number, after: boolean): Promise<boolean> =>
     ipcRenderer.invoke('clips:move', draggedId, targetId, after),
+
+  getImages: (): Promise<ImageItem[]> => ipcRenderer.invoke('images:list'),
+  copyImage: (id: number): Promise<boolean> =>
+    ipcRenderer.invoke('images:copy', id),
+  deleteImage: (id: number): Promise<boolean> =>
+    ipcRenderer.invoke('images:delete', id),
+  clearImages: (): Promise<boolean> => ipcRenderer.invoke('images:clear'),
+  undoImages: (): Promise<boolean> => ipcRenderer.invoke('images:undo'),
+  redoImages: (): Promise<boolean> => ipcRenderer.invoke('images:redo'),
+
   importClips: (): Promise<ImportResult> => ipcRenderer.invoke('clips:import'),
   exportClips: (): Promise<ExportResult> => ipcRenderer.invoke('clips:export'),
   getSettings: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),

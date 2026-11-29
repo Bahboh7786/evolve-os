@@ -10,6 +10,10 @@ const menuDropdown = document.getElementById('menu-dropdown') as HTMLDivElement;
 const searchInput = document.getElementById('search') as HTMLInputElement;
 const addInput = document.getElementById('add-input') as HTMLInputElement;
 const addBtn = document.getElementById('add-btn') as HTMLButtonElement;
+const addRow = document.getElementById('add-row') as HTMLDivElement;
+const imageList = document.getElementById('image-list') as HTMLUListElement;
+const tabText = document.getElementById('tab-text') as HTMLButtonElement;
+const tabImage = document.getElementById('tab-image') as HTMLButtonElement;
 
 const menuSave = document.getElementById('menu-save') as HTMLButtonElement;
 const menuEdit = document.getElementById('menu-edit') as HTMLButtonElement;
@@ -31,9 +35,11 @@ const toast = document.getElementById('toast') as HTMLDivElement;
 
 let searchTerm = '';
 let allClips: Clip[] = [];
+let allImages: ImageItem[] = [];
 let selectedId: number | null = null;
 let draggedId: number | null = null;
 let toastTimer: number | null = null;
+let activeTab: 'text' | 'image' = 'text';
 
 function render(clips: Clip[]) {
   listEl.innerHTML = '';
@@ -111,6 +117,41 @@ function render(clips: Clip[]) {
   }
 }
 
+function renderImages(images: ImageItem[]) {
+  imageList.innerHTML = '';
+
+  if (images.length === 0) {
+    imageList.innerHTML = '<li class="empty">No images copied yet.</li>';
+    return;
+  }
+
+  for (const img of images) {
+    const li = document.createElement('li');
+    li.className = 'media';
+    li.title = 'Click to copy image';
+
+    const thumb = document.createElement('img');
+    thumb.className = 'thumb';
+    thumb.src = img.thumb;
+    thumb.alt = '';
+    li.appendChild(thumb);
+
+    const del = document.createElement('button');
+    del.className = 'delete';
+    del.textContent = '✕';
+    del.title = 'Delete';
+    del.addEventListener('click', (event) => {
+      event.stopPropagation();
+      removeImage(img.id);
+    });
+    li.appendChild(del);
+
+    li.addEventListener('click', () => copyImage(img.id));
+
+    imageList.appendChild(li);
+  }
+}
+
 function updateSelectionHighlight() {
   listEl.querySelectorAll('.clip').forEach((el) => {
     el.classList.toggle(
@@ -124,9 +165,18 @@ async function copyClip(clip: Clip) {
   await window.evolveOS.copyClip(clip.id);
 }
 
+async function copyImage(id: number) {
+  await window.evolveOS.copyImage(id);
+}
+
 async function removeClip(id: number) {
   await window.evolveOS.deleteClip(id);
   if (selectedId === id) selectedId = null;
+  refresh();
+}
+
+async function removeImage(id: number) {
+  await window.evolveOS.deleteImage(id);
   refresh();
 }
 
@@ -144,14 +194,33 @@ function moveClip(fromId: number, targetId: number, after: boolean) {
 
 async function refresh() {
   allClips = await window.evolveOS.getClips();
+  allImages = await window.evolveOS.getImages();
   if (selectedId !== null && !allClips.some((c) => c.id === selectedId)) {
     selectedId = null;
+  }
+  renderActive();
+}
+
+function renderActive() {
+  if (activeTab === 'image') {
+    renderImages(allImages);
+    return;
   }
   const term = searchTerm.trim().toLowerCase();
   const filtered = term
     ? allClips.filter((clip) => clip.content.toLowerCase().includes(term))
     : allClips;
   render(filtered);
+}
+
+function setActiveTab(tab: 'text' | 'image') {
+  activeTab = tab;
+  tabText.classList.toggle('active', tab === 'text');
+  tabImage.classList.toggle('active', tab === 'image');
+  addRow.classList.toggle('hidden', tab !== 'text');
+  listEl.classList.toggle('hidden', tab !== 'text');
+  imageList.classList.toggle('hidden', tab !== 'image');
+  renderActive();
 }
 
 function showToast(message: string) {
@@ -189,19 +258,28 @@ async function openSettingsModal() {
   overlay.classList.remove('hidden');
 }
 
+tabText.addEventListener('click', () => setActiveTab('text'));
+tabImage.addEventListener('click', () => setActiveTab('image'));
+
 undoBtn.addEventListener('click', async () => {
-  await window.evolveOS.undo();
+  if (activeTab === 'image') await window.evolveOS.undoImages();
+  else await window.evolveOS.undo();
   refresh();
 });
 
 redoBtn.addEventListener('click', async () => {
-  await window.evolveOS.redo();
+  if (activeTab === 'image') await window.evolveOS.redoImages();
+  else await window.evolveOS.redo();
   refresh();
 });
 
 clearBtn.addEventListener('click', async () => {
-  await window.evolveOS.clearClips();
-  selectedId = null;
+  if (activeTab === 'image') {
+    await window.evolveOS.clearImages();
+  } else {
+    await window.evolveOS.clearClips();
+    selectedId = null;
+  }
   refresh();
 });
 
@@ -322,10 +400,16 @@ document.addEventListener('click', () => {
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'z') {
     event.preventDefault();
-    window.evolveOS.undo().then(refresh);
+    (activeTab === 'image'
+      ? window.evolveOS.undoImages()
+      : window.evolveOS.undo()
+    ).then(refresh);
   } else if (event.ctrlKey && event.key.toLowerCase() === 'y') {
     event.preventDefault();
-    window.evolveOS.redo().then(refresh);
+    (activeTab === 'image'
+      ? window.evolveOS.redoImages()
+      : window.evolveOS.redo()
+    ).then(refresh);
   }
 });
 

@@ -1,4 +1,4 @@
-import { clipboard } from 'electron';
+import { clipboard, nativeImage, ClipboardItem } from 'electron';
 import { createHash } from 'node:crypto';
 import db from './db';
 
@@ -9,6 +9,17 @@ export type ClipRow = {
   type: string;
   hash: string;
   pinned: number;
+  created_at: number;
+  position: number;
+};
+
+// A full image row, so we can restore deleted images on undo.
+export type ImageRow = {
+  id: number;
+  hash: string;
+  data: Buffer;
+  width: number;
+  height: number;
   created_at: number;
   position: number;
 };
@@ -210,4 +221,102 @@ export function importClips(
   });
   tx();
   return added;
+}
+
+// ---------------------------------------------------------------------------
+// Images (non-text media)
+// ---------------------------------------------------------------------------
+
+const imageUndoStack: ImageRow[][] = [];
+const imageRedoStack: ImageRow[][] = [];
+
+const selectImage = db.prepare(
+  'SELECT id, hash, data, width, height, created_at, position FROM images WHERE id = ?',
+);
+const selectAllImages = db.prepare(
+  'SELECT id, hash, data, width, height, created_at, position FROM images',
+);
+const deleteImageById = db.prepare('DELETE FROM images WHERE id = ?');
+const deleteAllImages = db.prepare('DELETE FROM images');
+const insertImageRow = db.prepare(
+  `INSERT OR REPLACE INTO images (id, hash, data, width, height, created_at, position)
+   VALUES (@id, @hash, @data, @width, @height, @created_at, @position)`,
+);
+
+const THUMB_MAX = 256;
+
+// Return image metadata + a small thumbnail (data URL) for the list.
+export function listImages() {
+  const rows = db
+    .prepare(
+      'SELECT id, data, width, height, created_at FROM images ORDER BY position DESC, id DESC LIMIT 200',
+    )
+    .all() as Array<{
+    id: number;
+    data: Buffer;
+    width: number;
+    height: number;
+    created_at: number;
+  }>;
+  return rows.map((row) => {
+    let img = nativeImage.createFromBuffer(row.data);
+    // Only downscale — never upscale a tiny image.
+    if (row.width > THUMB_MAX || row.height > THUMB_MAX) {
+      const scale = Math.min(THUMB_MAX / row.width, THUMB_MAX / row.height);
+      img = img.resize({
+        width: Math.round(row.width * scale),
+        height: Math.round(row.height * scale),
+      });
+    }
+    return {
+      id: row.id,
+      width: row.width,
+      height: row.height,
+      created_at: row.created_at,
+      thumb: img.toDataURL(),
+    };
+  });
+}
+
+export async function copyImageToSystem(id: number): Promise<boolean> {
+  const row = selectImage.get(id) as ImageRow | undefined;
+  if (!row) return false;
+  const blob = new Blob([new Uint8Array(row.data)], { type: 'image/png' });
+  await clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+  return true;
+}
+
+export function deleteImage(id: number): boolean {
+  const row = selectImage.get(id) as ImageRow | undefined;
+  if (!row) return false;
+  deleteImageById.run(id);
+  imageUndoStack.push([row]);
+  imageRedoStack.length = 0;
+  return true;
+}
+
+export function clearImages(): boolean {
+  const rows = selectAllImages.all() as ImageRow[];
+  deleteAllImages.run();
+  if (rows.length > 0) {
+    imageUndoStack.push(rows);
+    imageRedoStack.length = 0;
+  }
+  return true;
+}
+
+export function undoImages(): boolean {
+  const batch = imageUndoStack.pop();
+  if (!batch) return false;
+  for (const row of batch) insertImageRow.run(row);
+  imageRedoStack.push(batch);
+  return true;
+}
+
+export function redoImages(): boolean {
+  const batch = imageRedoStack.pop();
+  if (!batch) return false;
+  for (const row of batch) deleteImageById.run(row.id);
+  imageUndoStack.push(batch);
+  return true;
 }

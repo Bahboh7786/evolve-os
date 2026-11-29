@@ -36,6 +36,19 @@ if (!cols.some((col) => col.name === 'position')) {
   db.exec(`UPDATE clips SET position = created_at`);
 }
 
+// Non-text media (images) live in their own table; data is stored as PNG bytes.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS images (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    hash       TEXT NOT NULL UNIQUE,
+    data       BLOB NOT NULL,
+    width      INTEGER NOT NULL,
+    height     INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    position   INTEGER NOT NULL DEFAULT 0
+  );
+`);
+
 console.log(`Database ready at: ${dbPath}`);
 
 export default db;

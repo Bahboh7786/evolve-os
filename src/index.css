@@ -393,3 +393,46 @@ h3 {
 .toast.show {
   opacity: 1;
 }
+
+/* Generic hide helper (for tab switching etc.) */
+.hidden {
+  display: none !important;
+}
+
+/* Image / media list */
+#image-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.media {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: rgba(28, 29, 31, 0.5);
+  border: 1px solid #2a2b2e;
+  border-radius: 8px;
+  padding: 0.5rem 0.8rem;
+  cursor: pointer;
+  box-sizing: border-box;
+  height: 7rem;
+  transition: background 0.1s ease;
+  -webkit-app-region: no-drag;
+}
+
+.media:hover {
+  background: #242527;
+}
+
+.thumb {
+  height: 5.5rem;
+  width: 5.5rem;
+  object-fit: contain;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.3);
+}
