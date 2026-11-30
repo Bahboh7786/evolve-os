@@ -63,7 +63,8 @@ npm start        # run in development (Vite dev server + HMR)
 - `out/evolve-os-win32-x64/evolve-os.exe` — the unpacked app
 - `out/make/squirrel.windows/x64/evolve-os-1.0.0 Setup.exe` — the installer
 
-The custom app/installer icon lives at `icon.ico` (32-bit, multi-purpose). A
+The custom app/installer/tray icon lives at `icon.ico` (shipped via
+`extraResource` so the tray can load it at runtime). A
 one-click desktop launcher is included as `launch.cmd` (idempotent — it won't
 start a second instance).
 

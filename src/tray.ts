@@ -1,16 +1,22 @@
 import { app, BrowserWindow, Menu, nativeImage, Tray } from 'electron';
+import path from 'node:path';
 import { clearAllClips, redoClips, undoClips } from './store';
 
-// The icon is embedded as a base64 PNG so there are no file-path headaches.
-// (Swap for a real .ico file when we package the app.)
-const ICON =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA1klEQVR4nO2XwQ2EIBBFbYBS6MIe6IEe6MFqvO7Z+/ajQxwSgxLYEfjG7CTvYjT/AzPjMAz/+DH096OIkbCEYyw/Uy2FDTETawb/jqkp7Fe2FAjH+G/Gu+JOIBzjpOJTBfHAhFi5bCf4zGuLB/I5IUy44sTMiZuG4oF0ieqyOr/LnBJXHcQD547ZOPnyyaj3ft7LgL0y0KL2U5x7whMMwI8AnoTYMmQTuEbEBrCtmE3gfkYdkrFsRNPIgeRgAjeSVd4J2VB6MIEbyyMjmIvJhRHM1ey1sQFoenD38napmAAAAABJRU5ErkJggg==';
+// The tray reuses the same icon.ico as the app/installer. In dev it's read
+// from the project root; when packaged, `extraResource` copies it beside the
+// asar so it's reachable via process.resourcesPath.
+function resolveIconPath(): string {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, 'icon.ico');
+  }
+  return path.join(app.getAppPath(), 'icon.ico');
+}
 
 // Module-level so the tray object isn't garbage-collected away.
 let tray: Tray | null = null;
 
 export function createTray(getWindow: () => BrowserWindow | null) {
-  const icon = nativeImage.createFromDataURL(ICON);
+  const icon = nativeImage.createFromPath(resolveIconPath());
   tray = new Tray(icon);
   tray.setToolTip('Evolve OS');
 
