@@ -20,6 +20,7 @@ const menuEdit = document.getElementById('menu-edit') as HTMLButtonElement;
 const menuImport = document.getElementById('menu-import') as HTMLButtonElement;
 const menuExport = document.getElementById('menu-export') as HTMLButtonElement;
 const menuSettings = document.getElementById('menu-settings') as HTMLButtonElement;
+const menuTray = document.getElementById('menu-tray') as HTMLButtonElement;
 
 const overlay = document.getElementById('modal-overlay') as HTMLDivElement;
 const editModal = document.getElementById('edit-modal') as HTMLDivElement;
@@ -37,6 +38,7 @@ let searchTerm = '';
 let allClips: Clip[] = [];
 let allImages: ImageItem[] = [];
 let selectedId: number | null = null;
+let selectedImageId: number | null = null;
 let draggedId: number | null = null;
 let toastTimer: number | null = null;
 let activeTab: 'text' | 'image' = 'text';
@@ -54,7 +56,7 @@ function render(clips: Clip[]) {
     const li = document.createElement('li');
     li.className = 'clip';
     if (clip.id === selectedId) li.classList.add('selected');
-    li.title = 'Click to copy · drag to reorder';
+    li.title = clip.content;
     li.draggable = true;
     li.dataset.id = String(clip.id);
 
@@ -148,6 +150,8 @@ function renderImages(images: ImageItem[]) {
     const isFile = img.kind === 'file';
     const li = document.createElement('li');
     li.className = isFile ? 'media file' : 'media';
+    if (img.id === selectedImageId) li.classList.add('selected');
+    li.dataset.id = String(img.id);
     li.title = isFile ? 'Click to copy path' : 'Click to copy image';
 
     const thumb = document.createElement('img');
@@ -181,7 +185,11 @@ function renderImages(images: ImageItem[]) {
     });
     li.appendChild(del);
 
-    li.addEventListener('click', () => copyImage(img.id));
+    li.addEventListener('click', () => {
+      selectedImageId = img.id;
+      updateImageSelectionHighlight();
+      copyImage(img.id);
+    });
 
     imageList.appendChild(li);
   }
@@ -192,6 +200,15 @@ function updateSelectionHighlight() {
     el.classList.toggle(
       'selected',
       (el as HTMLElement).dataset.id === String(selectedId),
+    );
+  });
+}
+
+function updateImageSelectionHighlight() {
+  imageList.querySelectorAll('.media').forEach((el) => {
+    el.classList.toggle(
+      'selected',
+      (el as HTMLElement).dataset.id === String(selectedImageId),
     );
   });
 }
@@ -212,6 +229,7 @@ async function removeClip(id: number) {
 
 async function removeImage(id: number) {
   await window.evolveOS.deleteImage(id);
+  if (selectedImageId === id) selectedImageId = null;
   refresh();
 }
 
@@ -232,6 +250,12 @@ async function refresh() {
   allImages = await window.evolveOS.getImages();
   if (selectedId !== null && !allClips.some((c) => c.id === selectedId)) {
     selectedId = null;
+  }
+  if (
+    selectedImageId !== null &&
+    !allImages.some((i) => i.id === selectedImageId)
+  ) {
+    selectedImageId = null;
   }
   renderActive();
 }
@@ -311,6 +335,7 @@ redoBtn.addEventListener('click', async () => {
 clearBtn.addEventListener('click', async () => {
   if (activeTab === 'image') {
     await window.evolveOS.clearImages();
+    selectedImageId = null;
   } else {
     await window.evolveOS.clearClips();
     selectedId = null;
@@ -383,6 +408,11 @@ menuSettings.addEventListener('click', () => {
   openSettingsModal();
 });
 
+menuTray.addEventListener('click', () => {
+  closeMenu();
+  window.evolveOS.hideToTray();
+});
+
 editCancelBtn.addEventListener('click', closeModals);
 
 editSaveBtn.addEventListener('click', async () => {
@@ -429,6 +459,58 @@ overlay.addEventListener('click', (event) => {
 // Close the menu when clicking anywhere else.
 document.addEventListener('click', () => {
   closeMenu();
+});
+
+// Manual window dragging. `-webkit-app-region: drag` swallows mouse events, so
+// it can't coexist with click-to-close. Instead we tell a click apart from a
+// drag ourselves: a click (no movement) closes the menu, a drag moves the
+// window via IPC.
+const DRAG_THRESHOLD = 4;
+let dragArmed = false;
+let dragging = false;
+let dragStart = { x: 0, y: 0 };
+
+function isInteractive(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  return Boolean(
+    el.closest(
+      'button, input, textarea, select, .clip, .media, .menu-dropdown, .modal-overlay, .add-row',
+    ),
+  );
+}
+
+document.addEventListener('mousedown', (event) => {
+  if (event.button !== 0 || isInteractive(event.target)) {
+    dragArmed = false;
+    dragging = false;
+    return;
+  }
+  dragArmed = true;
+  dragging = false;
+  dragStart = { x: event.screenX, y: event.screenY };
+  window.evolveOS.beginDrag(event.screenX, event.screenY);
+  event.preventDefault();
+});
+
+document.addEventListener('mousemove', (event) => {
+  if (!dragArmed) return;
+  if (!dragging) {
+    if (
+      Math.abs(event.screenX - dragStart.x) < DRAG_THRESHOLD &&
+      Math.abs(event.screenY - dragStart.y) < DRAG_THRESHOLD
+    ) {
+      return;
+    }
+    dragging = true;
+  }
+  window.evolveOS.dragMove(event.screenX, event.screenY);
+});
+
+document.addEventListener('mouseup', () => {
+  window.evolveOS.endDrag();
+  dragArmed = false;
+  dragging = false;
 });
 
 // Keyboard shortcuts.

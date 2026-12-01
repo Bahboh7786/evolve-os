@@ -63,5 +63,9 @@ interface Window {
     getSettings(): Promise<Settings>;
     setSettings(partial: Partial<Settings>): Promise<Settings>;
     toggleDevTools(): Promise<boolean>;
+    hideToTray(): Promise<boolean>;
+    beginDrag(x: number, y: number): void;
+    dragMove(x: number, y: number): void;
+    endDrag(): void;
   };
 }

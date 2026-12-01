@@ -32,4 +32,10 @@ contextBridge.exposeInMainWorld('evolveOS', {
   setSettings: (partial: Partial<Settings>): Promise<Settings> =>
     ipcRenderer.invoke('settings:set', partial),
   toggleDevTools: (): Promise<boolean> => ipcRenderer.invoke('devtools:toggle'),
+  hideToTray: (): Promise<boolean> => ipcRenderer.invoke('window:hide'),
+  beginDrag: (x: number, y: number): void =>
+    ipcRenderer.send('window:begin-drag', x, y),
+  dragMove: (x: number, y: number): void =>
+    ipcRenderer.send('window:drag-move', x, y),
+  endDrag: (): void => ipcRenderer.send('window:drag-end'),
 });

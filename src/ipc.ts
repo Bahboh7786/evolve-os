@@ -22,6 +22,9 @@ import {
 } from './store';
 import { applySettings, getSettings } from './settings';
 
+// Offset between the cursor and the window origin during a manual drag.
+let dragOffset: { x: number; y: number } | null = null;
+
 // Expose the store's functions to the renderer over IPC.
 export function registerIpcHandlers(getWindow: () => BrowserWindow | null) {
   // Text clips
@@ -100,5 +103,30 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null) {
   ipcMain.handle('devtools:toggle', (event) => {
     event.sender.toggleDevTools();
     return true;
+  });
+
+  ipcMain.handle('window:hide', () => {
+    getWindow()?.hide();
+    return true;
+  });
+
+  ipcMain.on('window:begin-drag', (_event, x: number, y: number) => {
+    const win = getWindow();
+    if (!win) return;
+    const [wx, wy] = win.getPosition();
+    dragOffset = { x: x - wx, y: y - wy };
+  });
+
+  ipcMain.on('window:drag-move', (_event, x: number, y: number) => {
+    const win = getWindow();
+    if (!win || !dragOffset) return;
+    win.setPosition(
+      Math.round(x - dragOffset.x),
+      Math.round(y - dragOffset.y),
+    );
+  });
+
+  ipcMain.on('window:drag-end', () => {
+    dragOffset = null;
   });
 }

@@ -23,6 +23,8 @@ const createWindow = () => {
   mainWindow = new BrowserWindow({
     width: 800,
     height: 600,
+    minWidth: 300,
+    minHeight: 350,
     alwaysOnTop: settings.alwaysOnTop,
     frame: false,
     transparent: true,
