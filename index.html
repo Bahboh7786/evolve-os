@@ -34,11 +34,18 @@
         <input id="search" type="text" placeholder="Find" size="1" />
       </div>
     </header>
+    <div class="quicklaunch-row">
+      <div class="quicklaunch">
+        <button id="launch-text" class="ql-btn" title="New text file (Notepad)">📄</button>
+        <button id="launch-paint" class="ql-btn" title="Paint">🖼️</button>
+        <span id="custom-launchers"></span>
+      </div>
+    </div>
     <div class="clipboard-head">
       <h3>Clipboard Manager</h3>
-      <div class="tabs">
-        <button id="tab-text" class="tab active" title="Text clips">📄</button>
-        <button id="tab-image" class="tab" title="Image clips">🖼️</button>
+      <div class="list-tabs">
+        <button id="tab-text" class="list-tab active" title="Text clips">Text</button>
+        <button id="tab-image" class="list-tab" title="Media clips">Media</button>
       </div>
     </div>
     <div id="add-row" class="add-row">
@@ -71,6 +78,24 @@
         <div class="settings-row">
           <label for="set-poll">Poll interval (ms)</label>
           <input type="number" id="set-poll" min="250" step="250" />
+        </div>
+        <div class="settings-row">
+          <label for="set-text-editor">Text editor</label>
+          <select id="set-text-editor">
+            <option value="notepad">Notepad</option>
+            <option value="notepad++">Notepad++</option>
+          </select>
+        </div>
+        <div class="settings-row" id="npp-row">
+          <label for="set-npp-path">Notepad++ path</label>
+          <input type="text" id="set-npp-path" placeholder="Auto-detect" />
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-head">
+            <span>Quick launch programs</span>
+            <button id="add-launcher-btn" class="btn" title="Add a program">+ Add</button>
+          </div>
+          <div id="launchers-list"></div>
         </div>
         <div class="modal-actions">
           <button id="settings-close" class="btn">Close</button>

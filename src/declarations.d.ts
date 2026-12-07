@@ -22,10 +22,24 @@ interface ImageItem {
   name?: string;
 }
 
+interface QuickLaunch {
+  id: string;
+  label: string;
+  path: string;
+}
+
 interface Settings {
   alwaysOnTop: boolean;
   glassOpacity: number;
   pollIntervalMs: number;
+  textEditor: 'notepad' | 'notepad++';
+  notepadPlusPlusPath: string;
+  extraLaunchers: QuickLaunch[];
+}
+
+interface LaunchResult {
+  ok: boolean;
+  error?: string;
 }
 
 interface ImportResult {
@@ -62,6 +76,12 @@ interface Window {
     exportClips(): Promise<ExportResult>;
     getSettings(): Promise<Settings>;
     setSettings(partial: Partial<Settings>): Promise<Settings>;
+    launchText(): Promise<LaunchResult>;
+    launchPaint(): Promise<LaunchResult>;
+    launchCustom(id: string): Promise<LaunchResult>;
+    getTextEditorIcon(): Promise<string>;
+    getPaintIcon(): Promise<string>;
+    getCustomIcon(id: string): Promise<string>;
     toggleDevTools(): Promise<boolean>;
     hideToTray(): Promise<boolean>;
     beginDrag(x: number, y: number): void;

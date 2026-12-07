@@ -4,7 +4,7 @@ import started from 'electron-squirrel-startup';
 import db from './db';
 import { startClipboardWatcher } from './clipboard';
 import { registerIpcHandlers } from './ipc';
-import { createTray } from './tray';
+import { createTray, resolveIconPath } from './tray';
 import { loadSettings, getSettings } from './settings';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
@@ -28,6 +28,7 @@ const createWindow = () => {
     alwaysOnTop: settings.alwaysOnTop,
     frame: false,
     transparent: true,
+    icon: resolveIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
     },

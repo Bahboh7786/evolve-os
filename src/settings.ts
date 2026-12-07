@@ -3,16 +3,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setPollInterval } from './clipboard';
 
+export type QuickLaunch = {
+  id: string;
+  label: string;
+  path: string;
+};
+
 export type Settings = {
   alwaysOnTop: boolean;
   glassOpacity: number;
   pollIntervalMs: number;
+  textEditor: 'notepad' | 'notepad++';
+  notepadPlusPlusPath: string;
+  extraLaunchers: QuickLaunch[];
 };
 
 const DEFAULT_SETTINGS: Settings = {
   alwaysOnTop: true,
   glassOpacity: 0.85,
   pollIntervalMs: 750,
+  textEditor: 'notepad',
+  notepadPlusPlusPath: '',
+  extraLaunchers: [],
 };
 
 let settings: Settings = { ...DEFAULT_SETTINGS };

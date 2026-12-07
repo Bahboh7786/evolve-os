@@ -21,6 +21,14 @@ import {
   undoImages,
 } from './store';
 import { applySettings, getSettings } from './settings';
+import {
+  getCustomIcon,
+  getPaintIcon,
+  getTextEditorIcon,
+  launchCustom,
+  launchPaint,
+  launchTextEditor,
+} from './launch';
 
 // Offset between the cursor and the window origin during a manual drag.
 let dragOffset: { x: number; y: number } | null = null;
@@ -99,6 +107,14 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null) {
   ipcMain.handle('settings:set', (_event, partial) =>
     applySettings(getWindow(), partial),
   );
+
+  ipcMain.handle('launch:text', () => launchTextEditor());
+  ipcMain.handle('launch:paint', () => launchPaint());
+  ipcMain.handle('launch:custom', (_event, id: string) => launchCustom(id));
+
+  ipcMain.handle('icons:text', () => getTextEditorIcon());
+  ipcMain.handle('icons:paint', () => getPaintIcon());
+  ipcMain.handle('icons:custom', (_event, id: string) => getCustomIcon(id));
 
   ipcMain.handle('devtools:toggle', (event) => {
     event.sender.toggleDevTools();

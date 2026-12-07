@@ -5,7 +5,7 @@ import { clearAllClips, redoClips, undoClips } from './store';
 // The tray reuses the same icon.ico as the app/installer. In dev it's read
 // from the project root; when packaged, `extraResource` copies it beside the
 // asar so it's reachable via process.resourcesPath.
-function resolveIconPath(): string {
+export function resolveIconPath(): string {
   if (app.isPackaged) {
     return path.join(process.resourcesPath, 'icon.ico');
   }

@@ -84,41 +84,98 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.75rem;
 }
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.2rem;
   font-weight: 600;
   letter-spacing: 0.4px;
   color: #a0a0a0;
 }
 
-.tabs {
+/* Quick-launch row (programs open on their own line above the heading). */
+.quicklaunch-row {
   display: flex;
-  gap: 0.25rem;
+  justify-content: flex-start;
+  margin-bottom: 1.5rem;
 }
 
-.tab {
-  padding: 0.3rem 0.55rem;
-  font-size: 1rem;
+/* Quick-launch buttons (open external programs). */
+.quicklaunch {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ql-btn {
+  padding: 0.55rem 0.7rem;
+  font-size: 1.7rem;
   line-height: 1;
   background: rgba(28, 29, 31, 0.5);
-  color: #5f5f5f;
+  color: #a0a0a0;
   border: 1px solid #2a2b2e;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
 
-.tab:hover {
-  color: #cfcfcf;
+.ql-btn:hover {
+  color: #e8e8e8;
+  border-color: #4a4a4a;
 }
 
-.tab.active {
-  color: #e8e8e8;
-  background: rgba(46, 50, 58, 0.6);
+.ql-btn.ql-custom {
+  font-size: 0.8rem;
+  padding: 0.5rem 0.6rem;
+  max-width: 8rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ql-icon {
+  width: 1.7rem;
+  height: 1.7rem;
+  object-fit: contain;
+  display: block;
+}
+
+/* Custom launcher buttons, kept evenly spaced like the built-in ones. */
+#custom-launchers {
+  display: flex;
+  gap: 0.4rem;
+}
+
+/* Small list-view switcher (sits beside the heading). */
+.list-tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.list-tab {
+  padding: 0.1rem 0.45rem;
+  font-size: 0.62rem;
+  line-height: 1.5;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  background: transparent;
+  color: #8a8a8a;
+  border: 1px solid #2a2b2e;
+  border-radius: 4px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.list-tab:hover {
+  color: #c0c0c0;
+  border-color: #3a3c40;
+}
+
+.list-tab.active {
+  color: #ffffff;
+  background: rgba(52, 64, 100, 0.5);
   border-color: #6a8cff;
 }
 
@@ -363,6 +420,74 @@ h3 {
 
 .settings-row input[type='range'] {
   flex: 1;
+}
+
+.settings-row select,
+.settings-row input[type='text'] {
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.85rem;
+  color: #cfcfcf;
+  background: #2e3033;
+  border: 1px solid #3a3c40;
+  border-radius: 6px;
+  outline: none;
+}
+
+.settings-row input[type='text'] {
+  flex: 1;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-top: 1px solid #2a2b2e;
+  padding-top: 0.6rem;
+  margin-top: 0.2rem;
+}
+
+.settings-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #cfcfcf;
+  font-size: 0.9rem;
+}
+
+#launchers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.launcher-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.launcher-row input {
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.85rem;
+  color: #cfcfcf;
+  background: #2e3033;
+  border: 1px solid #3a3c40;
+  border-radius: 6px;
+  outline: none;
+}
+
+.launcher-row .launcher-label {
+  width: 6rem;
+}
+
+.launcher-row .launcher-path {
+  flex: 1;
+}
+
+.launcher-remove {
+  flex: 0 0 auto;
 }
 
 /* Transient toast message */

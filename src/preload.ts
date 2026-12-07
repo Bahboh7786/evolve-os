@@ -31,6 +31,14 @@ contextBridge.exposeInMainWorld('evolveOS', {
   getSettings: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
   setSettings: (partial: Partial<Settings>): Promise<Settings> =>
     ipcRenderer.invoke('settings:set', partial),
+  launchText: (): Promise<LaunchResult> => ipcRenderer.invoke('launch:text'),
+  launchPaint: (): Promise<LaunchResult> => ipcRenderer.invoke('launch:paint'),
+  launchCustom: (id: string): Promise<LaunchResult> =>
+    ipcRenderer.invoke('launch:custom', id),
+  getTextEditorIcon: (): Promise<string> => ipcRenderer.invoke('icons:text'),
+  getPaintIcon: (): Promise<string> => ipcRenderer.invoke('icons:paint'),
+  getCustomIcon: (id: string): Promise<string> =>
+    ipcRenderer.invoke('icons:custom', id),
   toggleDevTools: (): Promise<boolean> => ipcRenderer.invoke('devtools:toggle'),
   hideToTray: (): Promise<boolean> => ipcRenderer.invoke('window:hide'),
   beginDrag: (x: number, y: number): void =>

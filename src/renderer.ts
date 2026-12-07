@@ -14,6 +14,11 @@ const addRow = document.getElementById('add-row') as HTMLDivElement;
 const imageList = document.getElementById('image-list') as HTMLUListElement;
 const tabText = document.getElementById('tab-text') as HTMLButtonElement;
 const tabImage = document.getElementById('tab-image') as HTMLButtonElement;
+const launchTextBtn = document.getElementById('launch-text') as HTMLButtonElement;
+const launchPaintBtn = document.getElementById('launch-paint') as HTMLButtonElement;
+const customLaunchersEl = document.getElementById(
+  'custom-launchers',
+) as HTMLSpanElement;
 
 const menuSave = document.getElementById('menu-save') as HTMLButtonElement;
 const menuEdit = document.getElementById('menu-edit') as HTMLButtonElement;
@@ -31,6 +36,17 @@ const settingsModal = document.getElementById('settings-modal') as HTMLDivElemen
 const setAlwaysOnTop = document.getElementById('set-always-on-top') as HTMLInputElement;
 const setOpacity = document.getElementById('set-opacity') as HTMLInputElement;
 const setPoll = document.getElementById('set-poll') as HTMLInputElement;
+const setTextEditor = document.getElementById(
+  'set-text-editor',
+) as HTMLSelectElement;
+const nppRow = document.getElementById('npp-row') as HTMLDivElement;
+const setNppPath = document.getElementById('set-npp-path') as HTMLInputElement;
+const launchersList = document.getElementById(
+  'launchers-list',
+) as HTMLDivElement;
+const addLauncherBtn = document.getElementById(
+  'add-launcher-btn',
+) as HTMLButtonElement;
 const settingsCloseBtn = document.getElementById('settings-close') as HTMLButtonElement;
 const toast = document.getElementById('toast') as HTMLDivElement;
 
@@ -313,12 +329,141 @@ async function openSettingsModal() {
   setAlwaysOnTop.checked = s.alwaysOnTop;
   setOpacity.value = String(s.glassOpacity);
   setPoll.value = String(s.pollIntervalMs);
+  setTextEditor.value = s.textEditor;
+  setNppPath.value = s.notepadPlusPlusPath;
+  nppRow.classList.toggle('hidden', s.textEditor !== 'notepad++');
+  renderLauncherList(s.extraLaunchers);
   settingsModal.classList.remove('hidden');
   overlay.classList.remove('hidden');
 }
 
+function makeId(): string {
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+function createLauncherRow(launcher: QuickLaunch): HTMLDivElement {
+  const row = document.createElement('div');
+  row.className = 'launcher-row';
+  row.dataset.id = launcher.id;
+
+  const label = document.createElement('input');
+  label.type = 'text';
+  label.placeholder = 'Name';
+  label.value = launcher.label;
+  label.className = 'launcher-label';
+
+  const path = document.createElement('input');
+  path.type = 'text';
+  path.placeholder = 'Program path (.exe)';
+  path.value = launcher.path;
+  path.className = 'launcher-path';
+
+  const remove = document.createElement('button');
+  remove.className = 'btn launcher-remove';
+  remove.textContent = '✕';
+  remove.title = 'Remove';
+  remove.addEventListener('click', () => {
+    row.remove();
+    saveLaunchers();
+  });
+
+  const persist = () => saveLaunchers();
+  label.addEventListener('change', persist);
+  path.addEventListener('change', persist);
+
+  row.appendChild(label);
+  row.appendChild(path);
+  row.appendChild(remove);
+  return row;
+}
+
+function renderLauncherList(launchers: QuickLaunch[]) {
+  launchersList.innerHTML = '';
+  for (const launcher of launchers) {
+    launchersList.appendChild(createLauncherRow(launcher));
+  }
+}
+
+function readLaunchers(): QuickLaunch[] {
+  const result: QuickLaunch[] = [];
+  launchersList
+    .querySelectorAll<HTMLDivElement>('.launcher-row')
+    .forEach((row) => {
+      const label = (
+        row.querySelector('.launcher-label') as HTMLInputElement
+      ).value.trim();
+      const path = (
+        row.querySelector('.launcher-path') as HTMLInputElement
+      ).value.trim();
+      if (!label && !path) return;
+      result.push({
+        id: row.dataset.id ?? makeId(),
+        label,
+        path,
+      });
+    });
+  return result;
+}
+
+async function saveLaunchers() {
+  await window.evolveOS.setSettings({ extraLaunchers: readLaunchers() });
+  renderQuickLaunch();
+}
+
+function setButtonIcon(button: HTMLButtonElement, dataUrl: string) {
+  if (!dataUrl) return;
+  const img = document.createElement('img');
+  img.className = 'ql-icon';
+  img.src = dataUrl;
+  img.alt = '';
+  img.draggable = false;
+  button.textContent = '';
+  button.appendChild(img);
+}
+
+function renderQuickLaunch() {
+  window.evolveOS.getSettings().then((s) => {
+    customLaunchersEl.innerHTML = '';
+    for (const launcher of s.extraLaunchers) {
+      if (!launcher.label) continue;
+      const btn = document.createElement('button');
+      btn.className = 'ql-btn ql-custom';
+      btn.textContent = launcher.label;
+      btn.title = launcher.label + (launcher.path ? ` — ${launcher.path}` : '');
+      btn.addEventListener('click', async () => {
+        const res = await window.evolveOS.launchCustom(launcher.id);
+        if (res.ok) showToast(`Launched ${launcher.label}`);
+        else if (res.error) showToast(res.error);
+      });
+      window.evolveOS.getCustomIcon(launcher.id).then((dataUrl) => {
+        setButtonIcon(btn, dataUrl);
+      });
+      customLaunchersEl.appendChild(btn);
+    }
+  });
+}
+
+async function loadFixedIcons() {
+  const textIcon = await window.evolveOS.getTextEditorIcon();
+  setButtonIcon(launchTextBtn, textIcon);
+  const paintIcon = await window.evolveOS.getPaintIcon();
+  setButtonIcon(launchPaintBtn, paintIcon);
+}
+
 tabText.addEventListener('click', () => setActiveTab('text'));
 tabImage.addEventListener('click', () => setActiveTab('image'));
+
+launchTextBtn.addEventListener('click', async () => {
+  const res = await window.evolveOS.launchText();
+  if (res.ok) showToast('Launched Notepad');
+  else if (res.error) showToast(res.error);
+});
+
+launchPaintBtn.addEventListener('click', async () => {
+  const res = await window.evolveOS.launchPaint();
+  if (res.ok) showToast('Launched Paint');
+  else if (res.error) showToast(res.error);
+});
 
 undoBtn.addEventListener('click', async () => {
   if (activeTab === 'image') await window.evolveOS.undoImages();
@@ -452,6 +597,24 @@ setPoll.addEventListener('change', () => {
   }
 });
 
+setTextEditor.addEventListener('change', () => {
+  nppRow.classList.toggle('hidden', setTextEditor.value !== 'notepad++');
+  window.evolveOS.setSettings({
+    textEditor: setTextEditor.value as 'notepad' | 'notepad++',
+  });
+});
+
+setNppPath.addEventListener('change', () => {
+  window.evolveOS.setSettings({ notepadPlusPlusPath: setNppPath.value });
+});
+
+addLauncherBtn.addEventListener('click', () => {
+  launchersList.appendChild(
+    createLauncherRow({ id: makeId(), label: '', path: '' }),
+  );
+  saveLaunchers();
+});
+
 overlay.addEventListener('click', (event) => {
   if (event.target === overlay) closeModals();
 });
@@ -535,5 +698,7 @@ window.evolveOS.getSettings().then((s) => {
   document.documentElement.style.setProperty('--glass-alpha', String(s.glassOpacity));
 });
 
+renderQuickLaunch();
+loadFixedIcons();
 setInterval(refresh, 1000);
 refresh();
