@@ -34,6 +34,9 @@ const editCancelBtn = document.getElementById('edit-cancel') as HTMLButtonElemen
 const editSaveBtn = document.getElementById('edit-save') as HTMLButtonElement;
 const settingsModal = document.getElementById('settings-modal') as HTMLDivElement;
 const setAlwaysOnTop = document.getElementById('set-always-on-top') as HTMLInputElement;
+const setHotkeyInput = document.getElementById('set-hotkey') as HTMLInputElement;
+const setFileClick = document.getElementById('set-file-click') as HTMLSelectElement;
+const setFileCtrl = document.getElementById('set-file-ctrl') as HTMLSelectElement;
 const setOpacity = document.getElementById('set-opacity') as HTMLInputElement;
 const setPoll = document.getElementById('set-poll') as HTMLInputElement;
 const setTextEditor = document.getElementById(
@@ -327,6 +330,9 @@ function openEditModal() {
 async function openSettingsModal() {
   const s = await window.evolveOS.getSettings();
   setAlwaysOnTop.checked = s.alwaysOnTop;
+  setHotkeyInput.value = s.globalHotkey;
+  setFileClick.value = s.fileClickAction;
+  setFileCtrl.value = s.fileCtrlClickAction;
   setOpacity.value = String(s.glassOpacity);
   setPoll.value = String(s.pollIntervalMs);
   setTextEditor.value = s.textEditor;
@@ -582,6 +588,30 @@ setAlwaysOnTop.addEventListener('change', () => {
   window.evolveOS.setSettings({ alwaysOnTop: setAlwaysOnTop.checked });
 });
 
+setHotkeyInput.addEventListener('change', async () => {
+  const value = setHotkeyInput.value.trim();
+  const res = await window.evolveOS.setGlobalHotkey(value);
+  if (res.ok) {
+    showToast(value ? `Hotkey set to ${value}` : 'Hotkey disabled');
+  } else {
+    showToast(`Could not register "${value}"`);
+    const s = await window.evolveOS.getSettings();
+    setHotkeyInput.value = s.globalHotkey;
+  }
+});
+
+setFileClick.addEventListener('change', async () => {
+  const value = setFileClick.value as 'path' | 'file';
+  fileClickAction = value;
+  await window.evolveOS.setSettings({ fileClickAction: value });
+});
+
+setFileCtrl.addEventListener('change', async () => {
+  const value = setFileCtrl.value as 'path' | 'file';
+  fileCtrlClickAction = value;
+  await window.evolveOS.setSettings({ fileCtrlClickAction: value });
+});
+
 setOpacity.addEventListener('input', () => {
   document.documentElement.style.setProperty('--glass-alpha', setOpacity.value);
 });
@@ -638,7 +668,7 @@ function isInteractive(target: EventTarget | null): boolean {
   if (!el) return false;
   return Boolean(
     el.closest(
-      'button, input, textarea, select, .clip, .media, .menu-dropdown, .modal-overlay, .add-row',
+      'button, input, textarea, select, .clip, .media, .menu-dropdown, .modal-overlay, .add-row, .places-panel, .places-context, .places-resizer',
     ),
   );
 }
@@ -702,3 +732,653 @@ renderQuickLaunch();
 loadFixedIcons();
 setInterval(refresh, 1000);
 refresh();
+
+// ---------------------------------------------------------------------------
+// Places panel (filesystem tree)
+// ---------------------------------------------------------------------------
+
+const placesBtn = document.getElementById('places-btn') as HTMLButtonElement;
+const placesPanel = document.getElementById('places-panel') as HTMLElement;
+const placesTree = document.getElementById('places-tree') as HTMLDivElement;
+const placesAddBtn = document.getElementById('places-add') as HTMLButtonElement;
+const placesRefresh = document.getElementById(
+  'places-refresh',
+) as HTMLButtonElement;
+const placesUndoBtn = document.getElementById('places-undo') as HTMLButtonElement;
+const placesRedoBtn = document.getElementById('places-redo') as HTMLButtonElement;
+const placesShowFiles = document.getElementById(
+  'places-show-files',
+) as HTMLInputElement;
+const placesContext = document.getElementById('places-context') as HTMLDivElement;
+const placesResizer = document.getElementById(
+  'places-resizer',
+) as HTMLDivElement;
+
+let favorites: FavoriteEntry[] = [];
+let showFiles = false;
+let panelOpen = true;
+let placesWidth = 250;
+let fileClickAction: 'path' | 'file' = 'path';
+let fileCtrlClickAction: 'path' | 'file' = 'file';
+const expanded = new Set<string>();
+const childrenCache = new Map<string, ListResult>();
+const hiddenByDir = new Map<string, Set<string>>();
+const revealDirs = new Set<string>();
+let dragSource: { path: string; isDir: boolean } | null = null;
+let resizing = false;
+let resizeStartX = 0;
+let resizeStartWidth = 0;
+
+function normPath(p: string): string {
+  return p.replace(/\\/g, '/').toLowerCase();
+}
+
+function parentPath(p: string): string {
+  const norm = p.replace(/\//g, '\\');
+  const stripped =
+    norm.length > 3 && norm.endsWith('\\') ? norm.slice(0, -1) : norm;
+  const i = stripped.lastIndexOf('\\');
+  if (i < 0) return stripped;
+  let parent = stripped.slice(0, i);
+  if (/^[A-Za-z]:$/.test(parent)) parent += '\\';
+  return parent;
+}
+
+function baseName(p: string): string {
+  const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'));
+  return i < 0 ? p : p.slice(i + 1);
+}
+
+function loadPlacesUiState(): void {
+  try {
+    panelOpen = localStorage.getItem('places-open') !== '0';
+    showFiles = localStorage.getItem('places-show-files') === '1';
+    const saved = localStorage.getItem('places-expanded');
+    if (saved) {
+      for (const p of JSON.parse(saved) as string[]) expanded.add(p);
+    }
+    const width = Number(localStorage.getItem('places-width'));
+    if (Number.isFinite(width) && width >= 160) placesWidth = width;
+  } catch {
+    // ignore — UI state is best-effort.
+  }
+}
+
+function applyPlacesWidth(): void {
+  document.documentElement.style.setProperty(
+    '--places-width',
+    `${placesWidth}px`,
+  );
+}
+
+function setPlacesWidth(px: number): void {
+  const min = 160;
+  const max = Math.max(min, window.innerWidth - 280);
+  placesWidth = Math.round(Math.min(max, Math.max(min, px)));
+  applyPlacesWidth();
+  try {
+    localStorage.setItem('places-width', String(placesWidth));
+  } catch {
+    // ignore.
+  }
+}
+
+const EYE_SVG =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+function createToggleButton(isHidden: boolean): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.className = 'places-toggle';
+  btn.title = isHidden ? 'Show this folder' : 'Hide this folder';
+  btn.innerHTML = isHidden ? EYE_OFF_SVG : EYE_SVG;
+  return btn;
+}
+
+function toggleHidden(parentPath: string, name: string): void {
+  const key = normPath(parentPath);
+  const set = hiddenByDir.get(key);
+  if (set?.has(name)) {
+    set.delete(name);
+    if (set.size === 0) hiddenByDir.delete(key);
+  } else if (set) {
+    set.add(name);
+  } else {
+    hiddenByDir.set(key, new Set([name]));
+  }
+  void renderPlaces();
+}
+
+async function toggleReveal(folderPath: string): Promise<void> {
+  if (revealDirs.has(folderPath)) {
+    revealDirs.delete(folderPath);
+  } else {
+    revealDirs.add(folderPath);
+    expanded.add(folderPath);
+    savePlacesUiState();
+  }
+  await renderPlaces();
+}
+
+function savePlacesUiState(): void {
+  try {
+    localStorage.setItem('places-open', panelOpen ? '1' : '0');
+    localStorage.setItem('places-show-files', showFiles ? '1' : '0');
+    localStorage.setItem('places-expanded', JSON.stringify([...expanded]));
+  } catch {
+    // ignore.
+  }
+}
+
+async function ensureFolderCached(folderPath: string): Promise<ListResult> {
+  let cached = childrenCache.get(folderPath);
+  if (!cached) {
+    cached = await window.evolveOS.listFolder(folderPath, showFiles);
+    childrenCache.set(folderPath, cached);
+  }
+  return cached;
+}
+
+async function loadExpandedSubtree(folderPath: string): Promise<void> {
+  if (!expanded.has(folderPath)) return;
+  const cached = await ensureFolderCached(folderPath);
+  for (const kid of cached.nodes) {
+    if (kid.isDir) await loadExpandedSubtree(kid.path);
+  }
+}
+
+function clearDropHighlights(): void {
+  placesTree.querySelectorAll('.drop-target').forEach((el) => {
+    el.classList.remove('drop-target');
+  });
+}
+
+function isDropAllowed(targetDir: string): boolean {
+  if (!dragSource) return false;
+  if (dragSource.isDir) {
+    const s = normPath(dragSource.path);
+    const t = normPath(targetDir);
+    return t !== s && !t.startsWith(`${s}/`);
+  }
+  return normPath(parentPath(dragSource.path)) !== normPath(targetDir);
+}
+
+function renderPlacesTree(): void {
+  placesTree.innerHTML = '';
+  if (!panelOpen) return;
+  for (const fav of favorites) {
+    renderFolderNode(placesTree, fav.path, fav.label, 0, fav.id, fav.missing);
+  }
+}
+
+async function renderPlaces(): Promise<void> {
+  placesTree.innerHTML = '';
+  if (!panelOpen) return;
+  for (const fav of favorites) {
+    await loadExpandedSubtree(fav.path);
+  }
+  renderPlacesTree();
+}
+
+function renderFolderNode(
+  container: HTMLElement,
+  folderPath: string,
+  label: string,
+  depth: number,
+  favoriteId?: string,
+  missing = false,
+  parentPath: string | null = null,
+  isHidden = false,
+): void {
+  container.appendChild(
+    createTreeRow(
+      folderPath,
+      label,
+      depth,
+      true,
+      favoriteId,
+      missing,
+      parentPath,
+      isHidden,
+    ),
+  );
+
+  if (!expanded.has(folderPath)) return;
+
+  const kidsContainer = document.createElement('div');
+  kidsContainer.className = 'places-children';
+  container.appendChild(kidsContainer);
+
+  const cached = childrenCache.get(folderPath);
+  if (!cached || !cached.ok) {
+    const msg = document.createElement('div');
+    msg.className = 'places-empty';
+    msg.textContent = cached ? 'Cannot open this folder' : '';
+    kidsContainer.appendChild(msg);
+    return;
+  }
+  const hiddenSet = hiddenByDir.get(normPath(folderPath));
+  const revealing = revealDirs.has(folderPath);
+  for (const kid of cached.nodes) {
+    const kidHidden = hiddenSet?.has(kid.name) ?? false;
+    if (kidHidden && !revealing) continue;
+    if (kid.isDir) {
+      renderFolderNode(
+        kidsContainer,
+        kid.path,
+        kid.name,
+        depth + 1,
+        undefined,
+        false,
+        folderPath,
+        kidHidden,
+      );
+    } else {
+      renderFileNode(kidsContainer, kid, depth + 1);
+    }
+  }
+}
+
+function renderFileNode(
+  container: HTMLElement,
+  node: FsNode,
+  depth: number,
+): void {
+  container.appendChild(createTreeRow(node.path, node.name, depth, false));
+}
+
+function createTreeRow(
+  nodePath: string,
+  name: string,
+  depth: number,
+  isDir: boolean,
+  favoriteId?: string,
+  missing = false,
+  parentPath: string | null = null,
+  isHidden = false,
+): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'places-row';
+  if (isDir) row.classList.add('is-dir');
+  if (missing) row.classList.add('missing');
+  if (isHidden) row.classList.add('dimmed');
+  row.style.paddingLeft = `${depth * 14 + 6}px`;
+  row.dataset.path = nodePath;
+  row.title = nodePath;
+  row.draggable = true;
+
+  const toggleSlot = document.createElement('span');
+  toggleSlot.className = 'places-toggle-slot';
+  if (isDir && parentPath !== null) {
+    const toggleBtn = createToggleButton(isHidden);
+    toggleBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleHidden(parentPath, name);
+    });
+    toggleSlot.appendChild(toggleBtn);
+  }
+  row.appendChild(toggleSlot);
+
+  const chevron = document.createElement('span');
+  chevron.className = 'places-chevron';
+  if (isDir) {
+    chevron.textContent = expanded.has(nodePath) ? '▾' : '▸';
+    chevron.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void toggleFolder(nodePath);
+    });
+  } else {
+    chevron.classList.add('leaf');
+  }
+  row.appendChild(chevron);
+
+  const icon = document.createElement('span');
+  icon.className = 'places-icon';
+  icon.textContent = missing
+    ? '⚠'
+    : isDir
+      ? expanded.has(nodePath)
+        ? '📂'
+        : '📁'
+      : '📄';
+  row.appendChild(icon);
+
+  const labelEl = document.createElement('span');
+  labelEl.className = 'places-label';
+  labelEl.textContent = name;
+  row.appendChild(labelEl);
+
+  if (isDir) {
+    const hiddenCount = hiddenByDir.get(normPath(nodePath))?.size ?? 0;
+    if (hiddenCount > 0) {
+      const note = document.createElement('span');
+      note.className = 'places-hidden-note';
+      note.textContent = `(+ ${hiddenCount} other${hiddenCount === 1 ? '' : 's'})`;
+      note.title = 'Show hidden items';
+      note.addEventListener('click', (event) => {
+        event.stopPropagation();
+        void toggleReveal(nodePath);
+      });
+      row.appendChild(note);
+    }
+  }
+
+  row.addEventListener('click', (event) => {
+    if (isDir) {
+      if (event.ctrlKey) void openInExplorer(nodePath);
+      else void toggleFolder(nodePath);
+    } else {
+      void doFileClick(nodePath, event.ctrlKey);
+    }
+  });
+
+  row.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openPlacesContext(event.clientX, event.clientY, nodePath, name, isDir, favoriteId);
+  });
+
+  row.addEventListener('dragstart', (event) => {
+    dragSource = { path: nodePath, isDir };
+    row.classList.add('dragging');
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'copyMove';
+      event.dataTransfer.setData('text/plain', nodePath);
+    }
+  });
+
+  row.addEventListener('dragend', () => {
+    row.classList.remove('dragging');
+    dragSource = null;
+    clearDropHighlights();
+  });
+
+  if (isDir) {
+    row.addEventListener('dragover', (event) => {
+      if (!dragSource || !isDropAllowed(nodePath)) return;
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = event.ctrlKey ? 'copy' : 'move';
+      }
+      row.classList.add('drop-target');
+    });
+
+    row.addEventListener('dragleave', () => {
+      row.classList.remove('drop-target');
+    });
+
+    row.addEventListener('drop', (event) => {
+      event.preventDefault();
+      row.classList.remove('drop-target');
+      if (!dragSource) return;
+      const src = dragSource;
+      dragSource = null;
+      void dropEntry(src, nodePath, event.ctrlKey);
+    });
+  }
+
+  return row;
+}
+
+async function toggleFolder(folderPath: string): Promise<void> {
+  if (expanded.has(folderPath)) expanded.delete(folderPath);
+  else expanded.add(folderPath);
+  savePlacesUiState();
+  await renderPlaces();
+}
+
+async function openInExplorer(folderPath: string): Promise<void> {
+  const res = await window.evolveOS.openFolder(folderPath);
+  if (!res.ok) showToast(res.error ?? 'Could not open');
+}
+
+async function copyText(text: string): Promise<void> {
+  await window.evolveOS.addClip(text);
+  showToast('Copied to clipboard');
+  refresh();
+}
+
+async function copyFilePath(filePath: string): Promise<void> {
+  await window.evolveOS.addClip(filePath);
+  showToast('Copied file path');
+  refresh();
+}
+
+async function copyFile(filePath: string): Promise<void> {
+  const res = await window.evolveOS.copyFile(filePath);
+  if (res.ok) showToast('Copied file');
+  else showToast(res.error ?? 'Could not copy');
+  refresh();
+}
+
+async function doFileClick(filePath: string, ctrl: boolean): Promise<void> {
+  const action = ctrl ? fileCtrlClickAction : fileClickAction;
+  if (action === 'file') await copyFile(filePath);
+  else await copyFilePath(filePath);
+}
+
+async function dropEntry(
+  source: { path: string; isDir: boolean },
+  targetDir: string,
+  copy: boolean,
+): Promise<void> {
+  const res = await window.evolveOS.moveEntry(source.path, targetDir, copy);
+  if (!res.ok) {
+    if (!res.canceled) showToast(res.error ?? 'Move failed');
+    return;
+  }
+  showToast(`${copy ? 'Copied' : 'Moved'} "${baseName(source.path)}"`);
+  childrenCache.clear();
+  await renderPlaces();
+}
+
+async function pinAsRoot(folderPath: string): Promise<void> {
+  favorites = await window.evolveOS.addFavorite(folderPath);
+  await renderPlaces();
+}
+
+async function removeFavorite(id: string): Promise<void> {
+  favorites = await window.evolveOS.removeFavorite(id);
+  await renderPlaces();
+}
+
+function openPlacesContext(
+  x: number,
+  y: number,
+  nodePath: string,
+  name: string,
+  isDir: boolean,
+  favoriteId?: string,
+): void {
+  placesContext.innerHTML = '';
+
+  const items: Array<{ label: string; action: () => void }> = [];
+  items.push({
+    label: isDir ? 'Open in Explorer' : 'Open',
+    action: () => void openInExplorer(nodePath),
+  });
+  items.push({ label: 'Copy path', action: () => void copyText(nodePath) });
+  if (!isDir) {
+    items.push({ label: 'Copy name', action: () => void copyText(name) });
+  }
+  if (isDir) {
+    if (favoriteId) {
+      items.push({
+        label: 'Remove favorite',
+        action: () => void removeFavorite(favoriteId),
+      });
+    } else {
+      items.push({ label: 'Pin as root', action: () => void pinAsRoot(nodePath) });
+    }
+  }
+
+  for (const item of items) {
+    const btn = document.createElement('button');
+    btn.className = 'places-context-item';
+    btn.textContent = item.label;
+    btn.addEventListener('click', () => {
+      closePlacesContext();
+      item.action();
+    });
+    placesContext.appendChild(btn);
+  }
+
+  placesContext.classList.remove('hidden');
+  placesContext.style.left = `${x}px`;
+  placesContext.style.top = `${y}px`;
+  const rect = placesContext.getBoundingClientRect();
+  if (rect.right > window.innerWidth) {
+    placesContext.style.left = `${window.innerWidth - rect.width - 8}px`;
+  }
+  if (rect.bottom > window.innerHeight) {
+    placesContext.style.top = `${window.innerHeight - rect.height - 8}px`;
+  }
+}
+
+function closePlacesContext(): void {
+  placesContext.classList.add('hidden');
+}
+
+placesBtn.addEventListener('click', () => {
+  panelOpen = !panelOpen;
+  placesPanel.classList.toggle('hidden', !panelOpen);
+  placesResizer.classList.toggle('hidden', !panelOpen);
+  savePlacesUiState();
+  if (panelOpen) void renderPlaces();
+});
+
+placesAddBtn.addEventListener('click', async () => {
+  favorites = await window.evolveOS.pickFavorite();
+  await renderPlaces();
+});
+
+placesRefresh.addEventListener('click', async () => {
+  childrenCache.clear();
+  favorites = await window.evolveOS.getFavorites();
+  await renderPlaces();
+});
+
+placesUndoBtn.addEventListener('click', async () => {
+  const res = await window.evolveOS.undoMove();
+  if (!res.ok) {
+    if (res.error) showToast(res.error);
+    return;
+  }
+  showToast('Undone');
+  childrenCache.clear();
+  await renderPlaces();
+});
+
+placesRedoBtn.addEventListener('click', async () => {
+  const res = await window.evolveOS.redoMove();
+  if (!res.ok) {
+    if (res.error) showToast(res.error);
+    return;
+  }
+  showToast('Redone');
+  childrenCache.clear();
+  await renderPlaces();
+});
+
+placesShowFiles.addEventListener('change', () => {
+  showFiles = placesShowFiles.checked;
+  childrenCache.clear();
+  savePlacesUiState();
+  void renderPlaces();
+});
+
+placesResizer.addEventListener('mousedown', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  resizing = true;
+  resizeStartX = event.clientX;
+  resizeStartWidth = placesWidth;
+  placesResizer.classList.add('active');
+});
+
+document.addEventListener('mousemove', (event) => {
+  if (!resizing) return;
+  setPlacesWidth(resizeStartWidth + (event.clientX - resizeStartX));
+});
+
+document.addEventListener('mouseup', () => {
+  if (!resizing) return;
+  resizing = false;
+  placesResizer.classList.remove('active');
+});
+
+// Re-clamp the panel width if the window shrinks below it.
+window.addEventListener('resize', () => {
+  if (panelOpen) setPlacesWidth(placesWidth);
+});
+
+document.addEventListener('click', () => {
+  closePlacesContext();
+});
+
+async function initPlaces(): Promise<void> {
+  loadPlacesUiState();
+  placesPanel.classList.toggle('hidden', !panelOpen);
+  placesResizer.classList.toggle('hidden', !panelOpen);
+  applyPlacesWidth();
+  placesShowFiles.checked = showFiles;
+  favorites = await window.evolveOS.getFavorites();
+  await renderPlaces();
+}
+
+void initPlaces();
+
+// ---------------------------------------------------------------------------
+// UI zoom (Ctrl + mouse wheel)
+// ---------------------------------------------------------------------------
+
+const ZOOM_MIN = 0.6;
+const ZOOM_MAX = 2.0;
+let zoomFactor = 1;
+
+function clampZoom(z: number): number {
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+}
+
+function applyZoom(): void {
+  void window.evolveOS.setZoom(zoomFactor);
+  try {
+    localStorage.setItem('ui-zoom', String(zoomFactor));
+  } catch {
+    // ignore.
+  }
+}
+
+function initZoom(): void {
+  try {
+    const saved = Number(localStorage.getItem('ui-zoom'));
+    if (Number.isFinite(saved)) zoomFactor = clampZoom(saved);
+  } catch {
+    // ignore.
+  }
+  applyZoom();
+}
+
+window.addEventListener(
+  'wheel',
+  (event) => {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    const step = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+    zoomFactor = clampZoom(zoomFactor * step);
+    applyZoom();
+    showToast(`Zoom ${Math.round(zoomFactor * 100)}%`);
+  },
+  { passive: false },
+);
+
+initZoom();
+
+async function loadFileClickSettings(): Promise<void> {
+  const s = await window.evolveOS.getSettings();
+  fileClickAction = s.fileClickAction;
+  fileCtrlClickAction = s.fileCtrlClickAction;
+}
+
+void loadFileClickSettings();

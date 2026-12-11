@@ -590,3 +590,250 @@ h3 {
   color: #6a6a6a;
   font-size: 0.75rem;
 }
+
+/* ---------------------------------------------------------------------------
+   Places panel (filesystem tree)
+   ------------------------------------------------------------------------- */
+
+.layout {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+  height: calc(100vh - 5rem);
+}
+
+.places-panel {
+  flex: 0 0 var(--places-width, 250px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: rgba(28, 29, 31, 0.35);
+  border: 1px solid #2a2b2e;
+  border-radius: 10px;
+  padding: 0.6rem;
+  box-sizing: border-box;
+}
+
+.places-panel.hidden {
+  display: none;
+}
+
+.places-resizer {
+  flex: 0 0 6px;
+  cursor: col-resize;
+  background: transparent;
+  border-radius: 3px;
+  -webkit-app-region: no-drag;
+}
+
+.places-resizer:hover,
+.places-resizer.active {
+  background: #3a3c40;
+}
+
+.places-resizer.hidden {
+  display: none;
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.places-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.places-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #a0a0a0;
+}
+
+.places-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.places-actions .btn svg {
+  display: block;
+}
+
+.places-files-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  color: #8a8a8a;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.places-tree {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.places-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: 5px;
+  color: #cfcfcf;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+
+.places-row:hover {
+  background: #242527;
+}
+
+.places-row.dragging {
+  opacity: 0.4;
+}
+
+.places-row.drop-target {
+  background: rgba(52, 64, 100, 0.6);
+  outline: 1px solid #6a8cff;
+}
+
+.places-row.missing {
+  color: #6a6a6a;
+}
+
+.places-chevron {
+  width: 0.9rem;
+  flex: 0 0 auto;
+  color: #8a8a8a;
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.places-chevron.leaf {
+  visibility: hidden;
+}
+
+.places-icon {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+}
+
+.places-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.places-toggle-slot {
+  flex: 0 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.places-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: #8a8a8a;
+  cursor: pointer;
+  opacity: 0.55;
+  -webkit-app-region: no-drag;
+}
+
+.places-row:hover .places-toggle {
+  opacity: 1;
+}
+
+.places-toggle:hover {
+  color: #e8e8e8;
+}
+
+.places-hidden-note {
+  flex: 0 0 auto;
+  margin-left: 0.4rem;
+  font-size: 0.72rem;
+  font-style: italic;
+  color: #6a6a6a;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.places-hidden-note:hover {
+  color: #a0a0a0;
+}
+
+.places-row.dimmed {
+  opacity: 0.5;
+}
+
+.places-row.dimmed .places-label {
+  color: #8a8a8a;
+}
+
+.places-empty {
+  color: #4a4a4a;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.35rem 0.2rem 1.6rem;
+}
+
+.places-note {
+  flex: 0 0 auto;
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid #2a2b2e;
+  font-size: 0.7rem;
+  font-style: italic;
+  color: #6a6a6a;
+}
+
+.places-context {
+  position: fixed;
+  min-width: 10rem;
+  background: #1c1d1f;
+  border: 1px solid #2a2b2e;
+  border-radius: 8px;
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  z-index: 300;
+}
+
+.places-context.hidden {
+  display: none;
+}
+
+.places-context-item {
+  background: transparent;
+  border: none;
+  color: #cfcfcf;
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.places-context-item:hover {
+  background: #242527;
+}

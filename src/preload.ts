@@ -31,6 +31,24 @@ contextBridge.exposeInMainWorld('evolveOS', {
   getSettings: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
   setSettings: (partial: Partial<Settings>): Promise<Settings> =>
     ipcRenderer.invoke('settings:set', partial),
+  setGlobalHotkey: (accelerator: string): Promise<HotkeyResult> =>
+    ipcRenderer.invoke('hotkey:set', accelerator),
+  getFavorites: (): Promise<FavoriteEntry[]> =>
+    ipcRenderer.invoke('places:get-favorites'),
+  listFolder: (dir: string, includeFiles: boolean): Promise<ListResult> =>
+    ipcRenderer.invoke('places:list', dir, includeFiles),
+  openFolder: (target: string): Promise<OpenResult> =>
+    ipcRenderer.invoke('places:open', target),
+  moveEntry: (source: string, destDir: string, copy: boolean): Promise<MoveResult> =>
+    ipcRenderer.invoke('places:move', source, destDir, copy),
+  undoMove: (): Promise<MoveResult> => ipcRenderer.invoke('places:undo'),
+  redoMove: (): Promise<MoveResult> => ipcRenderer.invoke('places:redo'),
+  addFavorite: (folderPath: string): Promise<FavoriteEntry[]> =>
+    ipcRenderer.invoke('places:add-favorite', folderPath),
+  removeFavorite: (id: string): Promise<FavoriteEntry[]> =>
+    ipcRenderer.invoke('places:remove-favorite', id),
+  pickFavorite: (): Promise<FavoriteEntry[]> =>
+    ipcRenderer.invoke('places:pick-favorite'),
   launchText: (): Promise<LaunchResult> => ipcRenderer.invoke('launch:text'),
   launchPaint: (): Promise<LaunchResult> => ipcRenderer.invoke('launch:paint'),
   launchCustom: (id: string): Promise<LaunchResult> =>
@@ -41,6 +59,10 @@ contextBridge.exposeInMainWorld('evolveOS', {
     ipcRenderer.invoke('icons:custom', id),
   toggleDevTools: (): Promise<boolean> => ipcRenderer.invoke('devtools:toggle'),
   hideToTray: (): Promise<boolean> => ipcRenderer.invoke('window:hide'),
+  setZoom: (factor: number): Promise<boolean> =>
+    ipcRenderer.invoke('zoom:set', factor),
+  copyFile: (filePath: string): Promise<CopyResult> =>
+    ipcRenderer.invoke('file:copy', filePath),
   beginDrag: (x: number, y: number): void =>
     ipcRenderer.send('window:begin-drag', x, y),
   dragMove: (x: number, y: number): void =>

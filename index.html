@@ -21,39 +21,68 @@
           <button id="menu-tray" class="menu-item" title="Hide the window, keep running in the tray">Quit to tray</button>
         </div>
       </div>
+      <button id="places-btn" class="btn" title="Toggle Places panel">📁</button>
       <button id="dev" class="btn" title="Toggle DevTools">⚙</button>
     </div>
-    <header>
-      <h1>evO-OS</h1>
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <button id="undo" class="btn" title="Undo (Ctrl+Z)">↶</button>
-          <button id="redo" class="btn" title="Redo (Ctrl+Y)">↷</button>
-          <button id="clear" class="btn" title="Clear all (keeps pinned)">🗑</button>
+
+    <div class="layout">
+      <aside id="places-panel" class="places-panel">
+        <div class="places-head">
+          <span class="places-title">Places</span>
+          <div class="places-actions">
+            <button id="places-add" class="btn" title="Add a folder">＋</button>
+            <button id="places-refresh" class="btn" title="Refresh folder list">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            </button>
+            <button id="places-undo" class="btn" title="Undo file move">↶</button>
+            <button id="places-redo" class="btn" title="Redo file move">↷</button>
+            <label class="places-files-toggle" title="Show files">
+              <input type="checkbox" id="places-show-files" />
+              <span>Files</span>
+            </label>
+          </div>
         </div>
-        <input id="search" type="text" placeholder="Find" size="1" />
-      </div>
-    </header>
-    <div class="quicklaunch-row">
-      <div class="quicklaunch">
-        <button id="launch-text" class="ql-btn" title="New text file (Notepad)">📄</button>
-        <button id="launch-paint" class="ql-btn" title="Paint">🖼️</button>
-        <span id="custom-launchers"></span>
-      </div>
+        <div id="places-tree" class="places-tree"></div>
+        <div class="places-note">Note: Ctrl+click a folder to open in Explorer</div>
+      </aside>
+      <div id="places-resizer" class="places-resizer" title="Drag to resize"></div>
+
+      <main class="app-main">
+        <header>
+          <h1>evO-OS</h1>
+          <div class="toolbar">
+            <div class="toolbar-row">
+              <button id="undo" class="btn" title="Undo (Ctrl+Z)">↶</button>
+              <button id="redo" class="btn" title="Redo (Ctrl+Y)">↷</button>
+              <button id="clear" class="btn" title="Clear all (keeps pinned)">🗑</button>
+            </div>
+            <input id="search" type="text" placeholder="Find" size="1" />
+          </div>
+        </header>
+        <div class="quicklaunch-row">
+          <div class="quicklaunch">
+            <button id="launch-text" class="ql-btn" title="New text file (Notepad)">📄</button>
+            <button id="launch-paint" class="ql-btn" title="Paint">🖼️</button>
+            <span id="custom-launchers"></span>
+          </div>
+        </div>
+        <div class="clipboard-head">
+          <h3>Clipboard Manager</h3>
+          <div class="list-tabs">
+            <button id="tab-text" class="list-tab active" title="Text clips">Text</button>
+            <button id="tab-image" class="list-tab" title="Media clips">Media</button>
+          </div>
+        </div>
+        <div id="add-row" class="add-row">
+          <input id="add-input" type="text" placeholder="Type something to copy…" />
+          <button id="add-btn" class="btn" title="Copy to clipboard">Ctrl+C</button>
+        </div>
+        <ul id="clips"></ul>
+        <ul id="image-list" class="image-list hidden"></ul>
+      </main>
     </div>
-    <div class="clipboard-head">
-      <h3>Clipboard Manager</h3>
-      <div class="list-tabs">
-        <button id="tab-text" class="list-tab active" title="Text clips">Text</button>
-        <button id="tab-image" class="list-tab" title="Media clips">Media</button>
-      </div>
-    </div>
-    <div id="add-row" class="add-row">
-      <input id="add-input" type="text" placeholder="Type something to copy…" />
-      <button id="add-btn" class="btn" title="Copy to clipboard">Ctrl+C</button>
-    </div>
-    <ul id="clips"></ul>
-    <ul id="image-list" class="image-list hidden"></ul>
+
+    <div id="places-context" class="places-context hidden"></div>
 
     <div id="modal-overlay" class="modal-overlay hidden">
       <div id="edit-modal" class="modal hidden">
@@ -70,6 +99,24 @@
         <div class="settings-row">
           <label for="set-always-on-top">Always on top</label>
           <input type="checkbox" id="set-always-on-top" />
+        </div>
+        <div class="settings-row">
+          <label for="set-hotkey">Global hotkey</label>
+          <input type="text" id="set-hotkey" placeholder="Alt+`" spellcheck="false" />
+        </div>
+        <div class="settings-row">
+          <label for="set-file-click">File click</label>
+          <select id="set-file-click">
+            <option value="path">Copy path</option>
+            <option value="file">Copy file</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label for="set-file-ctrl">File Ctrl+click</label>
+          <select id="set-file-ctrl">
+            <option value="file">Copy file</option>
+            <option value="path">Copy path</option>
+          </select>
         </div>
         <div class="settings-row">
           <label for="set-opacity">Glass opacity</label>

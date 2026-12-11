@@ -1,5 +1,15 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { BrowserWindow, dialog, ipcMain, screen } from 'electron';
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
+import {
+  listChildren,
+  moveEntry,
+  openPath,
+  redoLastFileOp,
+  undoLastFileOp,
+} from './fs';
 import {
   addClip,
   clearAllClips,
@@ -21,6 +31,7 @@ import {
   undoImages,
 } from './store';
 import { applySettings, getSettings } from './settings';
+import { setHotkey } from './hotkey';
 import {
   getCustomIcon,
   getPaintIcon,
@@ -32,6 +43,34 @@ import {
 
 // Offset between the cursor and the window origin during a manual drag.
 let dragOffset: { x: number; y: number } | null = null;
+
+// Constrain a window position to a single display's work area, snapping to
+// edges/corners when close. Prevents the window from straddling two monitors.
+function snapToDisplay(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  const SNAP = 16;
+  const display = screen.getDisplayMatching({ x, y, width, height });
+  const wa = display.workArea;
+
+  let nx = x;
+  let ny = y;
+  if (Math.abs(nx - wa.x) <= SNAP) nx = wa.x;
+  if (Math.abs(ny - wa.y) <= SNAP) ny = wa.y;
+  if (Math.abs(nx + width - (wa.x + wa.width)) <= SNAP) {
+    nx = wa.x + wa.width - width;
+  }
+  if (Math.abs(ny + height - (wa.y + wa.height)) <= SNAP) {
+    ny = wa.y + wa.height - height;
+  }
+
+  nx = Math.min(Math.max(nx, wa.x), wa.x + wa.width - width);
+  ny = Math.min(Math.max(ny, wa.y), wa.y + wa.height - height);
+  return { x: Math.round(nx), y: Math.round(ny) };
+}
 
 // Expose the store's functions to the renderer over IPC.
 export function registerIpcHandlers(getWindow: () => BrowserWindow | null) {
@@ -108,6 +147,101 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null) {
     applySettings(getWindow(), partial),
   );
 
+  ipcMain.handle('hotkey:set', (_event, accelerator: string) => {
+    const ok = setHotkey(accelerator);
+    if (ok) applySettings(getWindow(), { globalHotkey: accelerator });
+    return { ok };
+  });
+
+  // Places panel (filesystem tree)
+  const listFavorites = () =>
+    getSettings().favoriteFolders.map((f) => ({
+      id: f.id,
+      label: f.label,
+      path: f.path,
+      missing: !fs.existsSync(f.path),
+    }));
+
+  const addFavorite = (folderPath: string) => {
+    const current = getSettings();
+    const norm = (p: string) => path.resolve(p).toLowerCase();
+    if (
+      folderPath &&
+      !current.favoriteFolders.some((f) => norm(f.path) === norm(folderPath))
+    ) {
+      const label = path.basename(folderPath) || folderPath;
+      applySettings(getWindow(), {
+        favoriteFolders: [
+          ...current.favoriteFolders,
+          { id: randomUUID(), label, path: folderPath },
+        ],
+      });
+    }
+    return listFavorites();
+  };
+
+  ipcMain.handle('places:get-favorites', () => listFavorites());
+
+  ipcMain.handle('places:list', (_event, dir: string, includeFiles: boolean) =>
+    listChildren(dir, includeFiles),
+  );
+
+  ipcMain.handle('places:open', (_event, target: string) => openPath(target));
+
+  ipcMain.handle(
+    'places:move',
+    (_event, source: string, destDir: string, copy: boolean) =>
+      moveEntry(source, destDir, copy, async (destPath, isDir) => {
+        const buttons = isDir
+          ? ['Keep both', 'Cancel']
+          : ['Overwrite', 'Keep both', 'Cancel'];
+        const options = {
+          type: 'question' as const,
+          title: 'File conflict',
+          message: `"${path.basename(destPath)}" already exists in this folder.`,
+          detail: isDir ? 'Folders cannot be overwritten.' : undefined,
+          buttons,
+          defaultId: isDir ? 0 : 1,
+          cancelId: buttons.length - 1,
+          noLink: true,
+        };
+        const win = getWindow();
+        const res = win
+          ? await dialog.showMessageBox(win, options)
+          : await dialog.showMessageBox(options);
+        if (isDir) return res.response === 0 ? 'rename' : 'cancel';
+        return (['overwrite', 'rename', 'cancel'] as const)[res.response] ?? 'cancel';
+      }),
+  );
+
+  ipcMain.handle('places:undo', () => undoLastFileOp());
+  ipcMain.handle('places:redo', () => redoLastFileOp());
+
+  ipcMain.handle('places:add-favorite', (_event, folderPath: string) =>
+    addFavorite(folderPath),
+  );
+
+  ipcMain.handle('places:remove-favorite', (_event, id: string) => {
+    const current = getSettings();
+    applySettings(getWindow(), {
+      favoriteFolders: current.favoriteFolders.filter((f) => f.id !== id),
+    });
+    return listFavorites();
+  });
+
+  ipcMain.handle('places:pick-favorite', async () => {
+    const options = {
+      title: 'Add a folder',
+      properties: ['openDirectory' as const],
+    };
+    const win = getWindow();
+    const res = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
+    if (res.canceled || res.filePaths.length === 0) return listFavorites();
+    return addFavorite(res.filePaths[0]);
+  });
+
   ipcMain.handle('launch:text', () => launchTextEditor());
   ipcMain.handle('launch:paint', () => launchPaint());
   ipcMain.handle('launch:custom', (_event, id: string) => launchCustom(id));
@@ -126,6 +260,36 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null) {
     return true;
   });
 
+  ipcMain.handle('zoom:set', (_event, factor: number) => {
+    const win = getWindow();
+    if (!win || win.isDestroyed()) return false;
+    if (Number.isFinite(factor) && factor >= 0.5 && factor <= 2.5) {
+      win.webContents.setZoomFactor(factor);
+    }
+    return true;
+  });
+
+  ipcMain.handle('file:copy', (_event, filePath: string) => {
+    return new Promise<{ ok: boolean; error?: string }>((resolve) => {
+      // Copy the file itself to the clipboard (as a FileDropList) so it can be
+      // pasted in Explorer. PowerShell's Set-Clipboard -LiteralPath does this.
+      const safe = filePath.replace(/'/g, "''");
+      const command = `Set-Clipboard -LiteralPath '${safe}'`;
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', command],
+        { timeout: 10000, windowsHide: true },
+        (error) => {
+          if (error) {
+            resolve({ ok: false, error: 'Could not copy file to clipboard' });
+          } else {
+            resolve({ ok: true });
+          }
+        },
+      );
+    });
+  });
+
   ipcMain.on('window:begin-drag', (_event, x: number, y: number) => {
     const win = getWindow();
     if (!win) return;
@@ -136,10 +300,9 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null) {
   ipcMain.on('window:drag-move', (_event, x: number, y: number) => {
     const win = getWindow();
     if (!win || !dragOffset) return;
-    win.setPosition(
-      Math.round(x - dragOffset.x),
-      Math.round(y - dragOffset.y),
-    );
+    const { width, height } = win.getBounds();
+    const pos = snapToDisplay(x - dragOffset.x, y - dragOffset.y, width, height);
+    win.setPosition(pos.x, pos.y);
   });
 
   ipcMain.on('window:drag-end', () => {

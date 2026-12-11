@@ -18,12 +18,24 @@ in your system tray.
 - **Pin (Save)** — pin clips so they survive "Clear all".
 - **Edit** — rewrite a clip's text in place.
 - **Import / Export** — back up and restore your history as JSON.
-- **Settings** — always-on-top, glass opacity, and clipboard poll interval
-  (persisted to disk).
+- **Settings** — always-on-top, glass opacity, poll interval, text editor and
+  quick-launch programs, global hotkey, and file-click behavior (persisted to
+  disk).
 - **System tray** — close-to-tray, right-click menu (Show/Hide, Undo, Redo,
   Clear, DevTools, Quit).
 - **Frameless glass UI** — always-on-top, draggable-anywhere, transparent
   window.
+- **Places panel** — a resizable filesystem-tree sidebar: pin favorite folders
+  (Desktop, Downloads, and Documents are auto-seeded), expand/collapse, click to
+  open in Explorer (Ctrl+click), drag files/folders to move (Ctrl+drag copies)
+  with collision prompts and full undo/redo, per-folder hide/show (session-only),
+  and a refresh button to re-scan after changes in Explorer. File rows copy
+  their path by default, or the file itself on Ctrl+click (both configurable).
+- **Global hotkey** — `Alt` + backtick (configurable in Settings) toggles the
+  window to the front or back, even when always-on-top is off.
+- **Ctrl+wheel zoom** — scales the whole UI (persisted across restarts).
+- **Single-display locking** — the window snaps to edges/corners and stays
+  within one monitor instead of straddling two.
 
 ## Tech stack
 
@@ -77,6 +89,8 @@ start a second instance).
 | `src/clipboard.ts` | Clipboard watcher (polling + dedupe) |
 | `src/store.ts` | Data operations + undo/redo |
 | `src/settings.ts` | Settings load/save/apply |
+| `src/fs.ts` | Filesystem tree (list, move/copy, undo/redo, backups) |
+| `src/hotkey.ts` | Global hotkey (show/hide toggle) |
 | `src/ipc.ts` | Main-process IPC handlers |
 | `src/tray.ts` | System tray icon + menu |
 | `src/preload.ts` | Context bridge (`window.evolveOS`) |
@@ -92,3 +106,6 @@ start a second instance).
   `%APPDATA%\evolve-os\settings.json`.
 - The window "closes" to the tray — use **Quit** in the tray menu to actually
   exit.
+- Overwritten files during a move/copy are backed up to
+  `%APPDATA%\evolve-os\fileops-backup` (pruned on startup) so undo can restore
+  them.

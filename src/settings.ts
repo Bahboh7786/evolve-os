@@ -1,9 +1,16 @@
 import { app, BrowserWindow } from 'electron';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setPollInterval } from './clipboard';
 
 export type QuickLaunch = {
+  id: string;
+  label: string;
+  path: string;
+};
+
+export type FavoriteFolder = {
   id: string;
   label: string;
   path: string;
@@ -16,6 +23,10 @@ export type Settings = {
   textEditor: 'notepad' | 'notepad++';
   notepadPlusPlusPath: string;
   extraLaunchers: QuickLaunch[];
+  favoriteFolders: FavoriteFolder[];
+  globalHotkey: string;
+  fileClickAction: 'path' | 'file';
+  fileCtrlClickAction: 'path' | 'file';
 };
 
 const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +36,10 @@ const DEFAULT_SETTINGS: Settings = {
   textEditor: 'notepad',
   notepadPlusPlusPath: '',
   extraLaunchers: [],
+  favoriteFolders: [],
+  globalHotkey: 'Alt+`',
+  fileClickAction: 'path',
+  fileCtrlClickAction: 'file',
 };
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
@@ -33,12 +48,36 @@ function settingsPath(): string {
   return path.join(app.getPath('userData'), 'settings.json');
 }
 
+// First-run (or first-launch-after-upgrade) favorites: the folders users
+// actually care about, so they never have to see the C:\Users\... chain.
+function seedFavoriteFolders(): FavoriteFolder[] {
+  const favorites: FavoriteFolder[] = [];
+  const candidates: Array<[string, string]> = [
+    ['Desktop', app.getPath('desktop')],
+    ['Downloads', app.getPath('downloads')],
+    ['Documents', app.getPath('documents')],
+  ];
+  for (const [label, folder] of candidates) {
+    try {
+      if (folder && fs.existsSync(folder)) {
+        favorites.push({ id: randomUUID(), label, path: folder });
+      }
+    } catch {
+      // A missing path just means we skip that favorite.
+    }
+  }
+  return favorites;
+}
+
 export function loadSettings(): Settings {
   try {
     const raw = fs.readFileSync(settingsPath(), 'utf8');
-    settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+    const parsed = JSON.parse(raw) as Partial<Settings>;
+    // If favorites are absent (older settings file), seed them once.
+    const favoriteFolders = parsed.favoriteFolders ?? seedFavoriteFolders();
+    settings = { ...DEFAULT_SETTINGS, ...parsed, favoriteFolders };
   } catch {
-    settings = { ...DEFAULT_SETTINGS };
+    settings = { ...DEFAULT_SETTINGS, favoriteFolders: seedFavoriteFolders() };
   }
   return { ...settings };
 }

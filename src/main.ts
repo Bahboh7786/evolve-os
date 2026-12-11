@@ -6,6 +6,8 @@ import { startClipboardWatcher } from './clipboard';
 import { registerIpcHandlers } from './ipc';
 import { createTray, resolveIconPath } from './tray';
 import { loadSettings, getSettings } from './settings';
+import { pruneBackups } from './fs';
+import { clearHotkey, initHotkey, setHotkey } from './hotkey';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -21,10 +23,10 @@ let isQuitting = false;
 const createWindow = () => {
   const settings = getSettings();
   mainWindow = new BrowserWindow({
-    width: 800,
+    width: 1000,
     height: 600,
-    minWidth: 300,
-    minHeight: 350,
+    minWidth: 570,
+    minHeight: 415,
     alwaysOnTop: settings.alwaysOnTop,
     frame: false,
     transparent: true,
@@ -53,6 +55,7 @@ const createWindow = () => {
 
 app.whenReady().then(() => {
   const settings = loadSettings();
+  pruneBackups();
 
   const { count } = db
     .prepare('SELECT COUNT(*) AS count FROM clips')
@@ -64,6 +67,9 @@ app.whenReady().then(() => {
   createWindow();
   createTray(() => mainWindow);
 
+  initHotkey(() => mainWindow);
+  setHotkey(settings.globalHotkey);
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
@@ -74,6 +80,10 @@ app.whenReady().then(() => {
 // Tray "Quit" sets this so the window can actually close.
 app.on('before-quit', () => {
   isQuitting = true;
+});
+
+app.on('will-quit', () => {
+  clearHotkey();
 });
 
 // Keep running in the tray even if all windows close.
