@@ -73,7 +73,7 @@ npm start        # run in development (Vite dev server + HMR)
 `npm run make` produces:
 
 - `out/evolve-os-win32-x64/evolve-os.exe` — the unpacked app
-- `out/make/squirrel.windows/x64/evolve-os-1.0.0 Setup.exe` — the installer
+- `out/make/squirrel.windows/x64/evolve-os-0.1.0 Setup.exe` — the installer
 
 The custom app/installer/tray icon lives at `icon.ico` (shipped via
 `extraResource` so the tray can load it at runtime). A
